@@ -368,7 +368,6 @@
         0 24px 50px rgba(0, 0, 0, 0.45);
     }
 
-    /* Circular 'X' Close Button */
     .modal-close {
       position: sticky;
       top: 0;
@@ -407,7 +406,7 @@
   <header>
     <h1>English Club Mad Libs</h1>
     <div class="header-bar">
-      <p id="subtitle">Pick a story title and fill in the blanks—don't peek!</p>
+      <p id="subtitle">Fill in the blanks—every story is generated fresh!</p>
       <button type="button" id="soundToggle" class="sound-toggle">🔊 SFX: ON</button>
     </div>
   </header>
@@ -420,8 +419,13 @@
         <input type="text" id="studentName" required placeholder="e.g., Kenji / Team Rocket" />
       </div>
       <div class="form-group">
-        <label>Choose a Story Title</label>
-        <select id="studentStorySelect" required></select>
+        <label>Choose a Story Vibe <span class="hint">(your exact story is generated randomly!)</span></label>
+        <select id="studentGenreSelect" required>
+          <option value="any">🎲 Surprise Me! (Total Chaos Mix)</option>
+          <option value="school">🏫 School & Everyday Disasters</option>
+          <option value="scifi">🚀 Sci-Fi, Magic & Monsters</option>
+          <option value="action">🕵️ Action, Spies & Pirates</option>
+        </select>
       </div>
       <div class="form-group">
         <label>1. Adjective <span class="hint">(describes a noun: slimy, furious, sparkling)</span></label>
@@ -447,12 +451,12 @@
         <label>6. Liquid or Beverage</label>
         <input type="text" id="liquid" required placeholder="e.g., soy sauce" />
       </div>
-      <button type="submit" style="width: 100%; margin-top: 6px;">Send to Main Screen 🚀</button>
+      <button type="submit" style="width: 100%; margin-top: 6px;">Generate & Send to Main Screen 🚀</button>
     </form>
 
     <div id="student-thanks" class="hidden" style="text-align: center; padding: 20px;">
       <h2 style="font-size: 2rem; color: var(--gold);">Submitted! 🎉</h2>
-      <p style="font-size: 1.1rem; font-weight: 600;">Look at the main screen to read your story with the club.</p>
+      <p style="font-size: 1.1rem; font-weight: 600;">Your custom story was created! Look at the main screen to read it with the club.</p>
       <button class="secondary" onclick="resetStudentForm()" style="margin-top: 10px;">Submit Another Entry</button>
     </div>
   </div>
@@ -477,7 +481,7 @@
           <span class="live-badge">● LIVE</span>
         </div>
         <p style="font-size: 0.98rem; color: #e0f4ff; margin-top: 8px; text-shadow: 0 1.5px 0 var(--border-navy);">
-          Click a student's name below to reveal their story on screen:
+          Click a student's name below to reveal their unique generated story:
         </p>
         <div id="submission-list" class="submission-list"></div>
 
@@ -530,7 +534,6 @@
     return audioCtx;
   }
 
-  // Unlock browser audio on the very first interaction anywhere on the page
   ['pointerdown', 'keydown'].forEach(evt => {
     window.addEventListener(evt, () => {
       if (soundEnabled) getAudioCtx();
@@ -637,13 +640,11 @@
       });
     },
 
-    // Comedy "Ba-dum-tss!" rimshot
     rimshot() {
       if (!soundEnabled) return;
       const ctx = getAudioCtx();
       const now = ctx.currentTime;
 
-      // Two tom hits ("ba-dum")
       [0, 0.16].forEach((offset, i) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -658,7 +659,6 @@
         osc.stop(now + offset + 0.13);
       });
 
-      // White-noise cymbal crash ("tss!")
       const bufferSize = ctx.sampleRate * 0.45;
       const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
       const data = buffer.getChannelData(0);
@@ -682,7 +682,6 @@
       noise.stop(now + 0.77);
     },
 
-    // Arcade victory arpeggio ("Cheer!")
     applause() {
       if (!soundEnabled) return;
       const ctx = getAudioCtx();
@@ -748,7 +747,6 @@
     }
   };
 
-  // Toggle sound button
   const soundToggleBtn = document.getElementById('soundToggle');
   soundToggleBtn.addEventListener('click', () => {
     soundEnabled = !soundEnabled;
@@ -757,7 +755,6 @@
     if (soundEnabled) sfx.pop();
   });
 
-  // Wire up Teacher Soundboard buttons
   document.querySelectorAll('.sfx-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const effectName = btn.dataset.sfx;
@@ -765,17 +762,151 @@
     });
   });
 
-  // Play silly pop when students focus on form inputs/dropdown
   document.querySelectorAll('#madlib-form input, #madlib-form select').forEach(el => {
     el.addEventListener('focus', () => sfx.pop());
   });
 
-  // Play springy boing when clicking highlighted blank words inside a revealed story
   document.getElementById('story-box').addEventListener('click', (e) => {
     if (e.target.classList.contains('blank')) {
       sfx.boing();
     }
   });
+
+  /* ================= PROCEDURAL STORY GENERATOR ENGINE ================= */
+  function esc(str) {
+    const div = document.createElement('div');
+    div.textContent = str || '';
+    return div.innerHTML;
+  }
+
+  // Seeded pseudo-random generator so each student's story stays consistent once generated
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function hashString(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  // Modular story building blocks:
+  // Part 1 (Openings) uses: adj1 + nounPlural
+  // Part 2 (Middles) uses: celebrity + verbIng
+  // Part 3 (Endings) uses: adverb + liquid
+  // Part 4 (Titles) combines a random prefix + noun phrase
+  const storyBank = {
+    school: {
+      titlePrefixes: ["The Cafeteria", "The Principal's", "The Final Exam", "The Club Room", "The Graduation"],
+      titleSuffixes: ["Disaster", "Mystery", "Meltdown", "Emergency", "Incident"],
+      openings: [
+        (w) => `Today during English club, someone accidentally brought a ${w.adj1} box overflowing with ${w.nounPlural} into the classroom.`,
+        (w) => `At lunchtime, the school cafeteria served a ${w.adj1} special menu made entirely out of ${w.nounPlural}.`,
+        (w) => `Right before our big test, a ${w.adj1} alarm went off and thousands of ${w.nounPlural} rained down from the ceiling!`,
+        (w) => `During the school festival, our class booth tried to sell ${w.adj1} souvenirs shaped like ${w.nounPlural}.`
+      ],
+      middles: [
+        (w) => `Before anyone could stop it, ${w.celebrity} kicked open the doors and started ${w.verbIng} on top of the teacher's desk!`,
+        (w) => `Out of nowhere, ${w.celebrity} appeared on the loudspeaker and began ${w.verbIng} in front of the entire school.`,
+        (w) => `To make matters worse, ${w.celebrity} jumped through the window while ${w.verbIng} at full speed.`,
+        (w) => `Everyone froze when ${w.celebrity} walked in wearing a crown and started ${w.verbIng} in a circle.`
+      ],
+      endings: [
+        (w) => `Finally, the principal bowed ${w.adverb} and canceled homework for a month in exchange for a bucket of ${w.liquid}!`,
+        (w) => `The whole class cheered ${w.adverb} and celebrated by toasting with warm cups of ${w.liquid}.`,
+        (w) => `In the end, we apologized ${w.adverb} and mopped up the mess using three gallons of ${w.liquid}.`,
+        (w) => `The local news arrived ${w.adverb} and awarded us a trophy filled to the brim with ${w.liquid}!`
+      ]
+    },
+    scifi: {
+      titlePrefixes: ["Galactic", "The Haunted", "Time-Travel", "Wizard School", "Mutant"],
+      titleSuffixes: ["Invasion", "Experiment", "Portal", "Prophecy", "Abduction"],
+      openings: [
+        (w) => `Last night, a ${w.adj1} spaceship landed in my backyard and unloaded three crates of ${w.nounPlural}.`,
+        (w) => `In wizard academy, I mixed a ${w.adj1} spell using crushed ${w.nounPlural} and a pinch of stardust.`,
+        (w) => `I accidentally pressed a ${w.adj1} glowing button on my time machine and warped into a jungle full of ${w.nounPlural}!`,
+        (w) => `At midnight, we entered a ${w.adj1} haunted castle guarded by a ghost made of ${w.nounPlural}.`
+      ],
+      middles: [
+        (w) => `Suddenly, ${w.celebrity} beamed down from the sky and started ${w.verbIng} like a robot!`,
+        (w) => `Instead of panicking, ${w.celebrity} cast a spell and began ${w.verbIng} upside-down on the ceiling.`,
+        (w) => `A portal opened and ${w.celebrity} rode out on a dinosaur while ${w.verbIng} wildly.`,
+        (w) => `The monster took one look at ${w.celebrity}, who was ${w.verbIng} nearby, and started dancing.`
+      ],
+      endings: [
+        (w) => `We saved the universe by ${w.adverb} powering up the hyperdrive with a thermos of ${w.liquid}!`,
+        (w) => `The alien leader laughed ${w.adverb} and offered us peace in exchange for a barrel of ${w.liquid}.`,
+        (w) => `Before vanishing into thin air, they waved ${w.adverb} and left behind a fountain of ${w.liquid}.`,
+        (w) => `Everything returned to normal after we ${w.adverb} poured three drops of ${w.liquid} onto the floor!`
+      ]
+    },
+    action: {
+      titlePrefixes: ["Operation:", "High-Speed", "Pirate", "The Museum", "Secret Agent"],
+      titleSuffixes: ["Heist", "Chase", "Treasure", "Escape", "Showdown"],
+      openings: [
+        (w) => `Breaking news! Detectives are investigating a ${w.adj1} heist where thieves stole a priceless statue of ${w.nounPlural}.`,
+        (w) => `After sailing across a ${w.adj1} ocean for seven years, our crew discovered an island covered in ${w.nounPlural}.`,
+        (w) => `Agent 007, your mission is ${w.adj1}: sneak past the laser grid and recover the secret ${w.nounPlural}!`,
+        (w) => `Police are chasing a ${w.adj1} sports car down the highway as ${w.nounPlural} fly out of the sunroof!`
+      ],
+      middles: [
+        (w) => `Security cameras caught ${w.celebrity} escaping on a jet ski while ${w.verbIng} with one hand!`,
+        (w) => `Guard dogs were helpless against ${w.celebrity}, who distracted them by ${w.verbIng} in disguise.`,
+        (w) => `At the final vault, ${w.celebrity} appeared out of the shadows and started ${w.verbIng} dramatically.`,
+        (w) => `Helicopters spotted ${w.celebrity} on the roof, casually ${w.verbIng} without a care in the world.`
+      ],
+      endings: [
+        (w) => `The villain surrendered ${w.adverb} after slipping on a giant puddle of ${w.liquid}!`,
+        (w) => `We cracked the case ${w.adverb} and celebrated at headquarters with vintage glasses of ${w.liquid}.`,
+        (w) => `When we opened the treasure chest ${w.adverb}, there was no gold—just a bathtub full of ${w.liquid}!`,
+        (w) => `The getaway car stalled ${w.adverb} when someone refueled the tank with ${w.liquid} instead of gas!`
+      ]
+    }
+  };
+
+  function generateProceduralStory(data, fallbackKey = "default") {
+    const seed = typeof data.seed === 'number' ? data.seed : hashString(fallbackKey + (data.name || ''));
+    const rand = mulberry32(seed);
+    const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+
+    const genres = ['school', 'scifi', 'action'];
+    const chosenGenre = genres.includes(data.genre) ? data.genre : pick(genres);
+
+    // For 'any' (Surprise Me!), mix and match openings, middles, and endings across ALL genres!
+    const pool = data.genre === 'any' || !genres.includes(data.genre)
+      ? {
+          titlePrefixes: genres.flatMap(g => storyBank[g].titlePrefixes),
+          titleSuffixes: genres.flatMap(g => storyBank[g].titleSuffixes),
+          openings: genres.flatMap(g => storyBank[g].openings),
+          middles: genres.flatMap(g => storyBank[g].middles),
+          endings: genres.flatMap(g => storyBank[g].endings)
+        }
+      : storyBank[chosenGenre];
+
+    const w = {
+      adj1: `<span class="blank">${esc(data.adj1)}</span>`,
+      nounPlural: `<span class="blank">${esc(data.nounPlural)}</span>`,
+      verbIng: `<span class="blank">${esc(data.verbIng)}</span>`,
+      celebrity: `<span class="blank">${esc(data.celebrity)}</span>`,
+      adverb: `<span class="blank">${esc(data.adverb)}</span>`,
+      liquid: `<span class="blank">${esc(data.liquid)}</span>`
+    };
+
+    const title = `${pick(pool.titlePrefixes)} ${pick(pool.titleSuffixes)}`;
+    const html = `${pick(pool.openings)(w)} ${pick(pool.middles)(w)} ${pick(pool.endings)(w)}`;
+
+    return { title, html };
+  }
 
   /* ================= FIREBASE & APP LOGIC ================= */
   const firebaseConfig = {
@@ -792,97 +923,6 @@
   const db = getDatabase(app);
   const entriesRef = ref(db, 'madlibs_entries');
 
-  function esc(str) {
-    const div = document.createElement('div');
-    div.textContent = str || '';
-    return div.innerHTML;
-  }
-
-  const stories = [
-    {
-      title: "Story 1: The School Cafeteria Disaster",
-      render: (d) => `Today at lunch, the cafeteria served a <span class="blank">${esc(d.adj1)}</span> soup made entirely out of <span class="blank">${esc(d.nounPlural)}</span>. Everyone started <span class="blank">${esc(d.verbIng)}</span> on the tables until <span class="blank">${esc(d.celebrity)}</span> kicked open the doors, shouted <span class="blank">${esc(d.adverb)}</span>, and spilled a giant bucket of <span class="blank">${esc(d.liquid)}</span> all over the principal!`
-    },
-    {
-      title: "Story 2: An Alien Abduction",
-      render: (d) => `Last night, a <span class="blank">${esc(d.adj1)}</span> UFO landed in my backyard! Out stepped <span class="blank">${esc(d.celebrity)}</span> carrying three dozen <span class="blank">${esc(d.nounPlural)}</span>. They began <span class="blank">${esc(d.verbIng)}</span> in a circle and <span class="blank">${esc(d.adverb)}</span> offered me a warm glass of <span class="blank">${esc(d.liquid)}</span> before flying back to Mars.`
-    },
-    {
-      title: "Story 3: The Job Interview",
-      render: (d) => `During my big English job interview, I felt extremely <span class="blank">${esc(d.adj1)}</span>. When the boss asked about my special skills, I pulled five <span class="blank">${esc(d.nounPlural)}</span> out of my bag and started <span class="blank">${esc(d.verbIng)}</span>. Surprisingly, <span class="blank">${esc(d.celebrity)}</span> walked in, clapped <span class="blank">${esc(d.adverb)}</span>, and hired me on the spot with a lifetime supply of <span class="blank">${esc(d.liquid)}</span>!`
-    },
-    {
-      title: "Story 4: The Cooking Show Finals",
-      render: (d) => `Welcome to the Cooking Show Finals! Today, our contestants must bake a <span class="blank">${esc(d.adj1)}</span> cake using fresh <span class="blank">${esc(d.nounPlural)}</span>. Look at <span class="blank">${esc(d.celebrity)}</span> over there—they are <span class="blank">${esc(d.verbIng)}</span> near the oven and <span class="blank">${esc(d.adverb)}</span> pouring three liters of <span class="blank">${esc(d.liquid)}</span> into the batter!`
-    },
-    {
-      title: "Story 5: Emergency Landing",
-      render: (d) => `"Attention passengers, this is your captain speaking. We are flying through a <span class="blank">${esc(d.adj1)}</span> storm, and our engines are full of <span class="blank">${esc(d.nounPlural)}</span>. Please stop <span class="blank">${esc(d.verbIng)}</span> in the aisles! Our flight attendant, <span class="blank">${esc(d.celebrity)}</span>, will now <span class="blank">${esc(d.adverb)}</span> serve complimentary cups of <span class="blank">${esc(d.liquid)}</span>."`
-    },
-    {
-      title: "Story 6: The Haunted Mansion",
-      render: (d) => `At midnight, we entered the <span class="blank">${esc(d.adj1)}</span> haunted mansion. Suddenly, a ghost covered in <span class="blank">${esc(d.nounPlural)}</span> floated down the stairs! Instead of running, <span class="blank">${esc(d.celebrity)}</span> started <span class="blank">${esc(d.verbIng)}</span>, laughed <span class="blank">${esc(d.adverb)}</span>, and sprayed the ghost with a water gun full of <span class="blank">${esc(d.liquid)}</span>.`
-    },
-    {
-      title: "Story 7: Olympic Gold Medal",
-      render: (d) => `The crowd went wild at the Olympic stadium! After a <span class="blank">${esc(d.adj1)}</span> start, the athlete jumped over twenty <span class="blank">${esc(d.nounPlural)}</span> while <span class="blank">${esc(d.verbIng)}</span> across the finish line. Judge <span class="blank">${esc(d.celebrity)}</span> bowed <span class="blank">${esc(d.adverb)}</span> and poured a celebratory bottle of <span class="blank">${esc(d.liquid)}</span> over the champion's head!`
-    },
-    {
-      title: "Story 8: The Time Machine",
-      render: (d) => `I accidentally pressed the <span class="blank">${esc(d.adj1)}</span> red button on my time machine and traveled back to the Jurassic era! Dinosaurs were eating <span class="blank">${esc(d.nounPlural)}</span> while <span class="blank">${esc(d.celebrity)}</span> was <span class="blank">${esc(d.verbIng)}</span> on top of a volcano. I <span class="blank">${esc(d.adverb)}</span> refueled the engine with <span class="blank">${esc(d.liquid)}</span> and zoomed back to the present.`
-    },
-    {
-      title: "Story 9: The Worst First Date",
-      render: (d) => `My blind date last night was truly <span class="blank">${esc(d.adj1)}</span>. They showed up wearing a necklace made of <span class="blank">${esc(d.nounPlural)}</span> and spent twenty minutes <span class="blank">${esc(d.verbIng)}</span> in the middle of the restaurant. Even our waiter, <span class="blank">${esc(d.celebrity)}</span>, stared <span class="blank">${esc(d.adverb)}</span> before spilling <span class="blank">${esc(d.liquid)}</span> on the bill.`
-    },
-    {
-      title: "Story 10: High-Speed Police Chase",
-      render: (d) => `Breaking news! Police are chasing a <span class="blank">${esc(d.adj1)}</span> sports car down the highway. The driver is throwing <span class="blank">${esc(d.nounPlural)}</span> out the window while <span class="blank">${esc(d.verbIng)}</span> with one hand! Sources confirm the suspect is <span class="blank">${esc(d.celebrity)}</span>, who is <span class="blank">${esc(d.adverb)}</span> drinking a jug of <span class="blank">${esc(d.liquid)}</span>.`
-    },
-    {
-      title: "Story 11: The Secret Agent Mission",
-      render: (d) => `Agent 007, your mission is <span class="blank">${esc(d.adj1)}</span>. You must sneak past the laser beams, steal the secret <span class="blank">${esc(d.nounPlural)}</span>, and escape without <span class="blank">${esc(d.verbIng)}</span>. Watch out for the evil villain <span class="blank">${esc(d.celebrity)}</span>, who <span class="blank">${esc(d.adverb)}</span> guards the vault with a moat of boiling <span class="blank">${esc(d.liquid)}</span>.`
-    },
-    {
-      title: "Story 12: Pirate Treasure",
-      render: (d) => `After sailing across the <span class="blank">${esc(d.adj1)}</span> ocean for seven years, Captain <span class="blank">${esc(d.celebrity)}</span> finally found the treasure chest! When we opened it <span class="blank">${esc(d.adverb)}</span>, there was no gold—just a pile of rusty <span class="blank">${esc(d.nounPlural)}</span> and a note that said, "Thanks for <span class="blank">${esc(d.verbIng)}</span>! Enjoy this barrel of <span class="blank">${esc(d.liquid)}</span>."`
-    },
-    {
-      title: "Story 13: The Viral TikTok Video",
-      render: (d) => `I woke up this morning and saw that my <span class="blank">${esc(d.adj1)}</span> video got 10 million views! All I did was balance forty <span class="blank">${esc(d.nounPlural)}</span> on my head while <span class="blank">${esc(d.verbIng)}</span> in my pajamas. Even <span class="blank">${esc(d.celebrity)}</span> commented <span class="blank">${esc(d.adverb)}</span>, "I almost choked on my <span class="blank">${esc(d.liquid)}</span> watching this!"`
-    },
-    {
-      title: "Story 14: The Dentist Visit",
-      render: (d) => `"Open wide!" said Dr. <span class="blank">${esc(d.celebrity)}</span>, holding a <span class="blank">${esc(d.adj1)}</span> flashlight. "Aha! Just as I suspected—you have <span class="blank">${esc(d.nounPlural)}</span> stuck between your teeth from <span class="blank">${esc(d.verbIng)}</span> too much!" The dentist <span class="blank">${esc(d.adverb)}</span> handed me a cup of <span class="blank">${esc(d.liquid)}</span> and told me to rinse and spit.`
-    },
-    {
-      title: "Story 15: The Magic Potion",
-      render: (d) => `In wizard school, I accidentally created a <span class="blank">${esc(d.adj1)}</span> potion by mixing crushed <span class="blank">${esc(d.nounPlural)}</span> with three drops of <span class="blank">${esc(d.liquid)}</span>. Professor <span class="blank">${esc(d.celebrity)}</span> took one sip, started <span class="blank">${esc(d.verbIng)}</span> uncontrollably, and turned <span class="blank">${esc(d.adverb)}</span> into a giant purple frog!`
-    },
-    {
-      title: "Story 16: The Weather Forecast",
-      render: (d) => `Good evening! Tomorrow will be a <span class="blank">${esc(d.adj1)}</span> day across the city. Expect heavy showers of <span class="blank">${esc(d.nounPlural)}</span> in the morning, so bring an umbrella! Mayor <span class="blank">${esc(d.celebrity)}</span> recommends <span class="blank">${esc(d.verbIng)}</span> indoors and <span class="blank">${esc(d.adverb)}</span> stocking up on extra bottles of <span class="blank">${esc(d.liquid)}</span>.`
-    },
-    {
-      title: "Story 17: The Museum Heist",
-      render: (d) => `Security cameras caught a <span class="blank">${esc(d.adj1)}</span> thief inside the Louvre last night! The suspect ignored the Mona Lisa, stole a statue made of <span class="blank">${esc(d.nounPlural)}</span>, and left the building while <span class="blank">${esc(d.verbIng)}</span>. Detectives recognized <span class="blank">${esc(d.celebrity)}</span> immediately because they <span class="blank">${esc(d.adverb)}</span> left footprints of <span class="blank">${esc(d.liquid)}</span> everywhere.`
-    },
-    {
-      title: "Story 18: The Desert Island",
-      render: (d) => `Stranded on a <span class="blank">${esc(d.adj1)}</span> desert island, I had to survive using only a box of <span class="blank">${esc(d.nounPlural)}</span> and my wits. Every afternoon, I kept myself sane by <span class="blank">${esc(d.verbIng)}</span> on the beach until <span class="blank">${esc(d.celebrity)}</span> arrived on a jet ski, waved <span class="blank">${esc(d.adverb)}</span>, and rescued me with a thermos of <span class="blank">${esc(d.liquid)}</span>.`
-    }
-  ];
-
-  // Populate Student story dropdown dynamically
-  const studentSelectEl = document.getElementById('studentStorySelect');
-  stories.forEach((story, idx) => {
-    const opt = document.createElement('option');
-    opt.value = idx;
-    opt.textContent = story.title;
-    studentSelectEl.appendChild(opt);
-  });
-
-  // Check URL for ?host=true
   const urlParams = new URLSearchParams(window.location.search);
   const isHost = urlParams.get('host') === 'true';
 
@@ -920,7 +960,8 @@
       sfx.fanfare();
       const entry = {
         name: document.getElementById('studentName').value.trim(),
-        storyIdx: parseInt(document.getElementById('studentStorySelect').value, 10),
+        genre: document.getElementById('studentGenreSelect').value,
+        seed: Math.floor(Math.random() * 1000000000),
         adj1: document.getElementById('adj1').value.trim(),
         nounPlural: document.getElementById('nounPlural').value.trim(),
         verbIng: document.getElementById('verbIng').value.trim(),
@@ -960,12 +1001,11 @@
 
     sfx.fanfare();
 
-    const chosenIdx = (typeof data.storyIdx === 'number' && stories[data.storyIdx]) ? data.storyIdx : 0;
-    const storyObj = stories[chosenIdx];
+    const generated = generateProceduralStory(data, key);
 
     document.getElementById('reader-title').textContent = `${data.name}'s Story`;
-    document.getElementById('story-subtitle').textContent = storyObj.title;
-    document.getElementById('story-box').innerHTML = storyObj.render(data);
+    document.getElementById('story-subtitle').textContent = `✨ ${generated.title}`;
+    document.getElementById('story-box').innerHTML = generated.html;
     openStoryModal();
   }
 
