@@ -267,7 +267,6 @@
       margin-top: 16px;
     }
 
-    /* Bubbly Student Name Pills */
     .student-chip {
       background: linear-gradient(180deg, #75c4ff 0%, #3898ff 100%);
       color: #ffffff;
@@ -295,7 +294,6 @@
       text-shadow: none;
     }
 
-    /* Teacher Soundboard Strip */
     .soundboard-bar {
       display: flex;
       flex-wrap: wrap;
@@ -305,7 +303,6 @@
       border-top: 3px dashed rgba(255, 255, 255, 0.45);
     }
 
-    /* Story Display Box */
     .story-box {
       font-size: 1.38rem;
       line-height: 1.85;
@@ -338,7 +335,6 @@
 
     .hidden { display: none !important; }
 
-    /* Student Story Modal */
     .story-modal {
       position: fixed;
       inset: 0;
@@ -406,7 +402,7 @@
   <header>
     <h1>English Club Mad Libs</h1>
     <div class="header-bar">
-      <p id="subtitle">Fill in the blanks—every story is generated fresh!</p>
+      <p id="subtitle">Fill in the blanks—every sentence is generated from scratch!</p>
       <button type="button" id="soundToggle" class="sound-toggle">🔊 SFX: ON</button>
     </div>
   </header>
@@ -417,15 +413,6 @@
       <div class="form-group">
         <label>Your Name or Team Name</label>
         <input type="text" id="studentName" required placeholder="e.g., Kenji / Team Rocket" />
-      </div>
-      <div class="form-group">
-        <label>Choose a Story Vibe <span class="hint">(your exact story is generated randomly!)</span></label>
-        <select id="studentGenreSelect" required>
-          <option value="any">🎲 Surprise Me! (Total Chaos Mix)</option>
-          <option value="school">🏫 School & Everyday Disasters</option>
-          <option value="scifi">🚀 Sci-Fi, Magic & Monsters</option>
-          <option value="action">🕵️ Action, Spies & Pirates</option>
-        </select>
       </div>
       <div class="form-group">
         <label>1. Adjective <span class="hint">(describes a noun: slimy, furious, sparkling)</span></label>
@@ -451,12 +438,12 @@
         <label>6. Liquid or Beverage</label>
         <input type="text" id="liquid" required placeholder="e.g., soy sauce" />
       </div>
-      <button type="submit" style="width: 100%; margin-top: 6px;">Generate & Send to Main Screen 🚀</button>
+      <button type="submit" style="width: 100%; margin-top: 6px;">Send to Main Screen 🚀</button>
     </form>
 
     <div id="student-thanks" class="hidden" style="text-align: center; padding: 20px;">
       <h2 style="font-size: 2rem; color: var(--gold);">Submitted! 🎉</h2>
-      <p style="font-size: 1.1rem; font-weight: 600;">Your custom story was created! Look at the main screen to read it with the club.</p>
+      <p style="font-size: 1.1rem; font-weight: 600;">Look at the main screen to read your generated story with the club.</p>
       <button class="secondary" onclick="resetStudentForm()" style="margin-top: 10px;">Submit Another Entry</button>
     </div>
   </div>
@@ -481,7 +468,7 @@
           <span class="live-badge">● LIVE</span>
         </div>
         <p style="font-size: 0.98rem; color: #e0f4ff; margin-top: 8px; text-shadow: 0 1.5px 0 var(--border-navy);">
-          Click a student's name below to reveal their unique generated story:
+          Click a student's name below to reveal their story on screen:
         </p>
         <div id="submission-list" class="submission-list"></div>
 
@@ -498,7 +485,7 @@
 
 </div>
 
-<!-- Story modal: selecting a student's name opens their story here -->
+<!-- Story modal -->
 <div id="story-modal" class="story-modal hidden" role="dialog" aria-modal="true" aria-labelledby="reader-title">
   <div class="story-modal-panel">
     <button type="button" class="modal-close" id="close-story-modal" aria-label="Close story">×</button>
@@ -519,7 +506,7 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getDatabase, ref, push, onValue, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-  /* ================= SILLY CARTOON SOUND ENGINE (Web Audio API) ================= */
+  /* ================= SILLY CARTOON SOUND ENGINE ================= */
   let audioCtx = null;
   let soundEnabled = true;
 
@@ -557,7 +544,6 @@
       osc.start(now);
       osc.stop(now + 0.12);
     },
-
     boing() {
       if (!soundEnabled) return;
       const ctx = getAudioCtx();
@@ -566,19 +552,15 @@
       const lfo = ctx.createOscillator();
       const lfoGain = ctx.createGain();
       const gain = ctx.createGain();
-
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(190, now);
       osc.frequency.exponentialRampToValueAtTime(460, now + 0.28);
-
       lfo.frequency.setValueAtTime(28, now);
       lfoGain.gain.setValueAtTime(45, now);
       lfo.connect(lfoGain);
       lfoGain.connect(osc.frequency);
-
       gain.gain.setValueAtTime(0.24, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
@@ -586,12 +568,10 @@
       osc.stop(now + 0.3);
       lfo.stop(now + 0.3);
     },
-
     newSubmission() {
       if (!soundEnabled) return;
       const ctx = getAudioCtx();
       const now = ctx.currentTime;
-
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
@@ -615,7 +595,6 @@
       bell.start(now + 0.18);
       bell.stop(now + 0.48);
     },
-
     fanfare() {
       if (!soundEnabled) return;
       const ctx = getAudioCtx();
@@ -639,12 +618,10 @@
         osc.stop(now + n.time + n.dur);
       });
     },
-
     rimshot() {
       if (!soundEnabled) return;
       const ctx = getAudioCtx();
       const now = ctx.currentTime;
-
       [0, 0.16].forEach((offset, i) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -658,30 +635,24 @@
         osc.start(now + offset);
         osc.stop(now + offset + 0.13);
       });
-
       const bufferSize = ctx.sampleRate * 0.45;
       const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
       const data = buffer.getChannelData(0);
       for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
-
       const noise = ctx.createBufferSource();
       noise.buffer = buffer;
-
       const filter = ctx.createBiquadFilter();
       filter.type = 'highpass';
       filter.frequency.setValueAtTime(4500, now + 0.32);
-
       const nGain = ctx.createGain();
       nGain.gain.setValueAtTime(0.22, now + 0.32);
       nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.77);
-
       noise.connect(filter);
       filter.connect(nGain);
       nGain.connect(ctx.destination);
       noise.start(now + 0.32);
       noise.stop(now + 0.77);
     },
-
     applause() {
       if (!soundEnabled) return;
       const ctx = getAudioCtx();
@@ -701,7 +672,6 @@
         osc.stop(now + t + 0.18);
       });
     },
-
     slideDown() {
       if (!soundEnabled) return;
       const ctx = getAudioCtx();
@@ -718,7 +688,6 @@
       osc.start(now);
       osc.stop(now + 0.25);
     },
-
     sadTrombone() {
       if (!soundEnabled) return;
       const ctx = getAudioCtx();
@@ -734,9 +703,7 @@
         const gain = ctx.createGain();
         osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(n.freq, now + n.time);
-        if (n.slide) {
-          osc.frequency.linearRampToValueAtTime(195, now + n.time + n.dur);
-        }
+        if (n.slide) osc.frequency.linearRampToValueAtTime(195, now + n.time + n.dur);
         gain.gain.setValueAtTime(0.14, now + n.time);
         gain.gain.exponentialRampToValueAtTime(0.001, now + n.time + n.dur);
         osc.connect(gain);
@@ -762,7 +729,7 @@
     });
   });
 
-  document.querySelectorAll('#madlib-form input, #madlib-form select').forEach(el => {
+  document.querySelectorAll('#madlib-form input').forEach(el => {
     el.addEventListener('focus', () => sfx.pop());
   });
 
@@ -772,14 +739,14 @@
     }
   });
 
-  /* ================= PROCEDURAL STORY GENERATOR ENGINE ================= */
+  /* ================= CONTEXT-FREE GRAMMAR PROCEDURAL ENGINE ================= */
+  // Builds brand-new sentences from atomic grammatical parts (no canned sentences!)
   function esc(str) {
     const div = document.createElement('div');
     div.textContent = str || '';
     return div.innerHTML;
   }
 
-  // Seeded pseudo-random generator so each student's story stays consistent once generated
   function mulberry32(seed) {
     let a = seed >>> 0;
     return function() {
@@ -800,98 +767,81 @@
     return h >>> 0;
   }
 
-  // Modular story building blocks:
-  // Part 1 (Openings) uses: adj1 + nounPlural
-  // Part 2 (Middles) uses: celebrity + verbIng
-  // Part 3 (Endings) uses: adverb + liquid
-  // Part 4 (Titles) combines a random prefix + noun phrase
-  const storyBank = {
-    school: {
-      titlePrefixes: ["The Cafeteria", "The Principal's", "The Final Exam", "The Club Room", "The Graduation"],
-      titleSuffixes: ["Disaster", "Mystery", "Meltdown", "Emergency", "Incident"],
-      openings: [
-        (w) => `Today during English club, someone accidentally brought a ${w.adj1} box overflowing with ${w.nounPlural} into the classroom.`,
-        (w) => `At lunchtime, the school cafeteria served a ${w.adj1} special menu made entirely out of ${w.nounPlural}.`,
-        (w) => `Right before our big test, a ${w.adj1} alarm went off and thousands of ${w.nounPlural} rained down from the ceiling!`,
-        (w) => `During the school festival, our class booth tried to sell ${w.adj1} souvenirs shaped like ${w.nounPlural}.`
-      ],
-      middles: [
-        (w) => `Before anyone could stop it, ${w.celebrity} kicked open the doors and started ${w.verbIng} on top of the teacher's desk!`,
-        (w) => `Out of nowhere, ${w.celebrity} appeared on the loudspeaker and began ${w.verbIng} in front of the entire school.`,
-        (w) => `To make matters worse, ${w.celebrity} jumped through the window while ${w.verbIng} at full speed.`,
-        (w) => `Everyone froze when ${w.celebrity} walked in wearing a crown and started ${w.verbIng} in a circle.`
-      ],
-      endings: [
-        (w) => `Finally, the principal bowed ${w.adverb} and canceled homework for a month in exchange for a bucket of ${w.liquid}!`,
-        (w) => `The whole class cheered ${w.adverb} and celebrated by toasting with warm cups of ${w.liquid}.`,
-        (w) => `In the end, we apologized ${w.adverb} and mopped up the mess using three gallons of ${w.liquid}.`,
-        (w) => `The local news arrived ${w.adverb} and awarded us a trophy filled to the brim with ${w.liquid}!`
-      ]
-    },
-    scifi: {
-      titlePrefixes: ["Galactic", "The Haunted", "Time-Travel", "Wizard School", "Mutant"],
-      titleSuffixes: ["Invasion", "Experiment", "Portal", "Prophecy", "Abduction"],
-      openings: [
-        (w) => `Last night, a ${w.adj1} spaceship landed in my backyard and unloaded three crates of ${w.nounPlural}.`,
-        (w) => `In wizard academy, I mixed a ${w.adj1} spell using crushed ${w.nounPlural} and a pinch of stardust.`,
-        (w) => `I accidentally pressed a ${w.adj1} glowing button on my time machine and warped into a jungle full of ${w.nounPlural}!`,
-        (w) => `At midnight, we entered a ${w.adj1} haunted castle guarded by a ghost made of ${w.nounPlural}.`
-      ],
-      middles: [
-        (w) => `Suddenly, ${w.celebrity} beamed down from the sky and started ${w.verbIng} like a robot!`,
-        (w) => `Instead of panicking, ${w.celebrity} cast a spell and began ${w.verbIng} upside-down on the ceiling.`,
-        (w) => `A portal opened and ${w.celebrity} rode out on a dinosaur while ${w.verbIng} wildly.`,
-        (w) => `The monster took one look at ${w.celebrity}, who was ${w.verbIng} nearby, and started dancing.`
-      ],
-      endings: [
-        (w) => `We saved the universe by ${w.adverb} powering up the hyperdrive with a thermos of ${w.liquid}!`,
-        (w) => `The alien leader laughed ${w.adverb} and offered us peace in exchange for a barrel of ${w.liquid}.`,
-        (w) => `Before vanishing into thin air, they waved ${w.adverb} and left behind a fountain of ${w.liquid}.`,
-        (w) => `Everything returned to normal after we ${w.adverb} poured three drops of ${w.liquid} onto the floor!`
-      ]
-    },
-    action: {
-      titlePrefixes: ["Operation:", "High-Speed", "Pirate", "The Museum", "Secret Agent"],
-      titleSuffixes: ["Heist", "Chase", "Treasure", "Escape", "Showdown"],
-      openings: [
-        (w) => `Breaking news! Detectives are investigating a ${w.adj1} heist where thieves stole a priceless statue of ${w.nounPlural}.`,
-        (w) => `After sailing across a ${w.adj1} ocean for seven years, our crew discovered an island covered in ${w.nounPlural}.`,
-        (w) => `Agent 007, your mission is ${w.adj1}: sneak past the laser grid and recover the secret ${w.nounPlural}!`,
-        (w) => `Police are chasing a ${w.adj1} sports car down the highway as ${w.nounPlural} fly out of the sunroof!`
-      ],
-      middles: [
-        (w) => `Security cameras caught ${w.celebrity} escaping on a jet ski while ${w.verbIng} with one hand!`,
-        (w) => `Guard dogs were helpless against ${w.celebrity}, who distracted them by ${w.verbIng} in disguise.`,
-        (w) => `At the final vault, ${w.celebrity} appeared out of the shadows and started ${w.verbIng} dramatically.`,
-        (w) => `Helicopters spotted ${w.celebrity} on the roof, casually ${w.verbIng} without a care in the world.`
-      ],
-      endings: [
-        (w) => `The villain surrendered ${w.adverb} after slipping on a giant puddle of ${w.liquid}!`,
-        (w) => `We cracked the case ${w.adverb} and celebrated at headquarters with vintage glasses of ${w.liquid}.`,
-        (w) => `When we opened the treasure chest ${w.adverb}, there was no gold—just a bathtub full of ${w.liquid}!`,
-        (w) => `The getaway car stalled ${w.adverb} when someone refueled the tank with ${w.liquid} instead of gas!`
-      ]
-    }
+  // Grammar lexicon of atomic phrases & syntactic rules
+  const LEXICON = {
+    timePhrase: [
+      "Yesterday morning", "At 3:00 AM", "During lunch break", "Last Friday",
+      "Right before class", "On a stormy night", "In the middle of assembly",
+      "Seconds before midnight", "During the live broadcast", "At sunrise"
+    ],
+    location: [
+      "the school cafeteria", "a secret underground lab", "the principal's office",
+      "a crowded subway train", "the roof of the gymnasium", "a haunted convenience store",
+      "an orbiting space station", "the mayor's press conference", "a medieval castle",
+      "the local karaoke room"
+    ],
+    protagonist: [
+      "our English teacher", "the student council", "a nervous detective",
+      "the whole club", "an undercover agent", "a confused news reporter",
+      "the cafeteria chef", "a stray robot", "the school nurse"
+    ],
+    discoveryVerb: [
+      "uncovered", "tripped over", "accidentally ordered", "smuggled in",
+      "built", "inherited", "discovered", "unwrapped", "dropped"
+    ],
+    container: [
+      "suitcase", "vending machine", "treasure chest", "shopping cart",
+      "backpack", "delivery truck", "catapult", "mystery box", "time capsule"
+    ],
+    quantity: [
+      "a dozen", "hundreds of", "three crates of", "an entire mountain of",
+      "a suspicious pile of", "forty-two", "a bathtub full of", "a suitcase packed with"
+    ],
+    conjunction: [
+      "Suddenly,", "Without warning,", "Before anyone could blink,", "At that exact second,",
+      "To everyone's shock,", "Just then,", "Out of nowhere,", "Moments later,"
+    ],
+    entranceVerb: [
+      "crashed through the ceiling", "kicked open the doors", "teleported into the room",
+      "slid down the banister", "popped out of a locker", "parachuted onto the table",
+      "rolled in on a skateboard", "emerged from the shadows"
+    ],
+    bystander: [
+      "the principal", "every single student", "the security guard",
+      "a passing pigeon", "the entire audience", "the vice principal",
+      "three bewildered tourists", "the school mascot"
+    ],
+    reactionVerb: [
+      "fainted", "applauded", "screamed", "started taking selfies",
+      "saluted", "froze in confusion", "called the news", "burst into tears"
+    ],
+    liquidContainer: [
+      "a fire hose of", "a giant bucket of", "a water gun loaded with",
+      "three liters of", "a mysterious fountain of", "a lukewarm mug of",
+      "a kiddie pool of", "a spray bottle full of"
+    ],
+    finalAction: [
+      "drenched", "rescued", "bribed", "repaired the floor with",
+      "declared victory using", "replaced the trophy with", "vanished into a cloud of"
+    ],
+    titleAdj: [
+      "Mystery", "Secret", "Unbelievable", "Emergency", "Midnight",
+      "Legendary", "Forbidden", "Chaotic", "Top-Secret", "Bizarre"
+    ],
+    titleNoun: [
+      "Incident", "Chronicles", "Operation", "Protocol", "Report",
+      "Experiment", "Showdown", "Discovery", "Broadcast", "Disaster"
+    ]
   };
 
-  function generateProceduralStory(data, fallbackKey = "default") {
+  function generateGrammarStory(data, fallbackKey = "default") {
     const seed = typeof data.seed === 'number' ? data.seed : hashString(fallbackKey + (data.name || ''));
     const rand = mulberry32(seed);
     const pick = (arr) => arr[Math.floor(rand() * arr.length)];
 
-    const genres = ['school', 'scifi', 'action'];
-    const chosenGenre = genres.includes(data.genre) ? data.genre : pick(genres);
-
-    // For 'any' (Surprise Me!), mix and match openings, middles, and endings across ALL genres!
-    const pool = data.genre === 'any' || !genres.includes(data.genre)
-      ? {
-          titlePrefixes: genres.flatMap(g => storyBank[g].titlePrefixes),
-          titleSuffixes: genres.flatMap(g => storyBank[g].titleSuffixes),
-          openings: genres.flatMap(g => storyBank[g].openings),
-          middles: genres.flatMap(g => storyBank[g].middles),
-          endings: genres.flatMap(g => storyBank[g].endings)
-        }
-      : storyBank[chosenGenre];
+    // Automatic 'a' vs 'an' article helper based on the student's raw adjective
+    const rawAdj = (data.adj1 || '').trim();
+    const article = /^[aeiou]/i.test(rawAdj) ? 'an' : 'a';
 
     const w = {
       adj1: `<span class="blank">${esc(data.adj1)}</span>`,
@@ -902,8 +852,29 @@
       liquid: `<span class="blank">${esc(data.liquid)}</span>`
     };
 
-    const title = `${pick(pool.titlePrefixes)} ${pick(pool.titleSuffixes)}`;
-    const html = `${pick(pool.openings)(w)} ${pick(pool.middles)(w)} ${pick(pool.endings)(w)}`;
+    // Synthesize Sentence 1 from multiple grammatical structures
+    const s1Rules = [
+      () => `${pick(LEXICON.timePhrase)} inside ${pick(LEXICON.location)}, ${pick(LEXICON.protagonist)} ${pick(LEXICON.discoveryVerb)} ${article} ${w.adj1} ${pick(LEXICON.container)} overflowing with ${w.nounPlural}.`,
+      () => `Inside ${pick(LEXICON.location)}, ${pick(LEXICON.protagonist)} was shocked to find ${pick(LEXICON.quantity)} ${w.adj1} ${w.nounPlural} ${pick(LEXICON.timePhrase).toLowerCase()}.`,
+      () => `${pick(LEXICON.timePhrase)}, ${article} ${w.adj1} ${pick(LEXICON.container)} stuffed with ${w.nounPlural} mysteriously appeared in ${pick(LEXICON.location)}.`
+    ];
+
+    // Synthesize Sentence 2 from multiple grammatical structures
+    const s2Rules = [
+      () => `${pick(LEXICON.conjunction)} ${w.celebrity} ${pick(LEXICON.entranceVerb)} and immediately started ${w.verbIng} while ${pick(LEXICON.bystander)} ${pick(LEXICON.reactionVerb)}.`,
+      () => `While ${pick(LEXICON.bystander)} ${pick(LEXICON.reactionVerb)}, ${w.celebrity} ${pick(LEXICON.entranceVerb)}—nonstop ${w.verbIng} the entire time!`,
+      () => `${pick(LEXICON.conjunction)} ${pick(LEXICON.bystander)} watched in awe as ${w.celebrity} ${pick(LEXICON.entranceVerb)} and began ${w.verbIng}.`
+    ];
+
+    // Synthesize Sentence 3 from multiple grammatical structures
+    const s3Rules = [
+      () => `To finish things off, ${w.celebrity} ${w.adverb} ${pick(LEXICON.finalAction)} ${pick(LEXICON.liquidContainer)} ${w.liquid}!`,
+      () => `Everything ended when ${pick(LEXICON.protagonist)} ${w.adverb} grabbed ${pick(LEXICON.liquidContainer)} ${w.liquid} and ${pick(LEXICON.finalAction)} ${pick(LEXICON.bystander)}!`,
+      () => `In the final seconds, ${pick(LEXICON.bystander)} bowed ${w.adverb} and surrendered ${pick(LEXICON.liquidContainer)} ${w.liquid}.`
+    ];
+
+    const title = `The ${pick(LEXICON.titleAdj)} ${pick(LEXICON.location).replace(/^(the|a|an)\s+/i, '')} ${pick(LEXICON.titleNoun)}`;
+    const html = `${pick(s1Rules)()} ${pick(s2Rules)()} ${pick(s3Rules)()}`;
 
     return { title, html };
   }
@@ -960,7 +931,6 @@
       sfx.fanfare();
       const entry = {
         name: document.getElementById('studentName').value.trim(),
-        genre: document.getElementById('studentGenreSelect').value,
         seed: Math.floor(Math.random() * 1000000000),
         adj1: document.getElementById('adj1').value.trim(),
         nounPlural: document.getElementById('nounPlural').value.trim(),
@@ -1001,7 +971,7 @@
 
     sfx.fanfare();
 
-    const generated = generateProceduralStory(data, key);
+    const generated = generateGrammarStory(data, key);
 
     document.getElementById('reader-title').textContent = `${data.name}'s Story`;
     document.getElementById('story-subtitle').textContent = `✨ ${generated.title}`;
