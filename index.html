@@ -200,6 +200,17 @@
 
 </div>
 
+
+<!-- Story modal: selecting a student's name opens their story here -->
+<div id="story-modal" class="story-modal hidden" role="dialog" aria-modal="true" aria-labelledby="reader-title">
+  <div class="story-modal-panel">
+    <button type="button" class="modal-close" id="close-story-modal" aria-label="Close story">×</button>
+    <h3 id="reader-title" style="margin: 8px 0 4px; color: var(--primary);"></h3>
+    <div id="story-subtitle" style="font-size: 0.95rem; font-weight: 600; color: #64748b;"></div>
+    <div id="story-box" class="story-box"></div>
+  </div>
+</div>
+
 <!-- Firebase SDKs (Modular v10 via CDN) -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
