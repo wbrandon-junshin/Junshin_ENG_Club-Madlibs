@@ -70,8 +70,48 @@
       font-weight: 700; text-decoration: underline; color: #854d0e;
     }
     .hidden { display: none !important; }
-    .mode-switch { text-align: center; margin-top: 30px; font-size: 0.85rem; }
-    .mode-switch a { color: #64748b; }
+
+    /* Student story modal */
+    .story-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(15, 23, 42, 0.72);
+    }
+    .story-modal.hidden { display: none !important; }
+    .story-modal-panel {
+      position: relative;
+      width: min(900px, 100%);
+      max-height: 90vh;
+      overflow-y: auto;
+      background: white;
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+    .modal-close {
+      position: sticky;
+      top: 0;
+      float: right;
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      margin: -10px -10px 8px 12px;
+      border-radius: 50%;
+      background: #475569;
+      font-size: 1.4rem;
+      line-height: 1;
+    }
+    .modal-close:hover { background: #334155; }
+    body.modal-open { overflow: hidden; }
+    @media (max-width: 600px) {
+      .story-modal-panel { padding: 20px; }
+      .story-box { font-size: 1.1rem; padding: 18px; }
+    }
   </style>
 </head>
 <body>
@@ -154,18 +194,10 @@
         </p>
         <div id="submission-list" class="submission-list"></div>
 
-        <div id="story-container" class="hidden">
-          <h3 id="reader-title" style="margin: 24px 0 4px; color: var(--primary);"></h3>
-          <div id="story-subtitle" style="font-size: 0.95rem; font-weight: 600; color: #64748b;"></div>
-          <div id="story-box" class="story-box"></div>
-        </div>
       </div>
     </div>
   </div>
 
-  <div class="mode-switch">
-    <a id="toggle-link" href="?host=true">Switch to Host / Projector View</a>
-  </div>
 </div>
 
 <!-- Firebase SDKs (Modular v10 via CDN) -->
@@ -295,10 +327,6 @@
     // Setup Host View
     document.getElementById('host-view').classList.remove('hidden');
     document.getElementById('subtitle').textContent = "Host Screen — Live Club Submissions";
-    const toggle = document.getElementById('toggle-link');
-    toggle.href = window.location.pathname;
-    toggle.textContent = "Switch to Student Input View";
-
     // Generate QR code pointing to the clean student URL (without ?host=true)
     const studentUrl = window.location.origin + window.location.pathname;
     new QRCode(document.getElementById("qrcode"), {
@@ -373,7 +401,7 @@
     document.getElementById('reader-title').textContent = `${data.name}'s Story`;
     document.getElementById('story-subtitle').textContent = storyObj.title;
     document.getElementById('story-box').innerHTML = storyObj.render(data);
-    document.getElementById('story-container').classList.remove('hidden');
+    openStoryModal();
   }
 
   // Allows host to manually switch templates to remix a student's words
@@ -384,11 +412,36 @@
     }
   };
 
+  function openStoryModal() {
+    document.getElementById('story-modal').classList.remove('hidden');
+    document.body.classList.add('modal-open');
+    document.getElementById('close-story-modal').focus();
+  }
+
+  function closeStoryModal() {
+    document.getElementById('story-modal').classList.add('hidden');
+    document.body.classList.remove('modal-open');
+  }
+
+  document.getElementById('close-story-modal').addEventListener('click', closeStoryModal);
+
+  // Clicking the dark backdrop closes the story without leaving the host screen.
+  document.getElementById('story-modal').addEventListener('click', (event) => {
+    if (event.target.id === 'story-modal') closeStoryModal();
+  });
+
+  // Escape also closes the modal.
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !document.getElementById('story-modal').classList.contains('hidden')) {
+      closeStoryModal();
+    }
+  });
+
   window.clearRoom = async () => {
     if (confirm("Delete all current student submissions for the next round?")) {
       await remove(entriesRef);
       selectedId = null;
-      document.getElementById('story-container').classList.add('hidden');
+      closeStoryModal();
     }
   };
 
