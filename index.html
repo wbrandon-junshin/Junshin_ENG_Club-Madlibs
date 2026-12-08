@@ -189,7 +189,7 @@
       transition: transform 0.1s ease, filter 0.15s ease, box-shadow 0.1s ease;
     }
 
-    button:hover {
+    button:hover:not(:disabled) {
       filter: brightness(1.06);
       transform: translateY(-2px);
       box-shadow:
@@ -197,11 +197,22 @@
         0 7px 0 var(--border-navy);
     }
 
-    button:active {
+    button:active:not(:disabled) {
       transform: translateY(3px);
       box-shadow:
         inset 0 3px 0 rgba(255, 255, 255, 0.4),
         0 2px 0 var(--border-navy);
+    }
+
+    button:disabled {
+      background: linear-gradient(180deg, #94a3b8 0%, #64748b 100%);
+      color: #e2e8f0;
+      text-shadow: 0 1.5px 0 #334155;
+      cursor: not-allowed;
+      opacity: 0.85;
+      box-shadow:
+        inset 0 3px 0 rgba(255, 255, 255, 0.25),
+        0 4px 0 var(--border-navy);
     }
 
     button.danger {
@@ -220,6 +231,14 @@
       background: linear-gradient(180deg, #fff275 0%, #ffd426 100%);
       color: var(--border-navy);
       text-shadow: none;
+    }
+
+    .lock-note {
+      margin: 14px auto 0;
+      max-width: 420px;
+      font-size: 0.95rem;
+      color: #d6f1ff;
+      text-shadow: 0 1.5px 0 var(--border-navy);
     }
 
     /* Host View Layout */
@@ -365,7 +384,6 @@
         0 24px 50px rgba(0, 0, 0, 0.45);
     }
 
-    /* Compact Confirm Clear Modal (Cartoon UI "Are you sure?" dialog style) */
     .confirm-modal-panel {
       width: min(460px, 100%);
       text-align: center;
@@ -467,13 +485,18 @@
         <label>6. Liquid or Beverage</label>
         <input type="text" id="liquid" required placeholder="e.g., soy sauce" />
       </div>
-      <button type="submit" style="width: 100%; margin-top: 6px;">Send to Main Screen 🚀</button>
+      <button type="submit" id="studentSubmitBtn" style="width: 100%; margin-top: 6px;">Send to Main Screen 🚀</button>
     </form>
 
     <div id="student-thanks" class="hidden" style="text-align: center; padding: 20px;">
       <h2 style="font-size: 2rem; color: var(--gold);">Submitted! 🎉</h2>
       <p style="font-size: 1.1rem; font-weight: 600;">Look at the main screen to read your generated story with the club.</p>
-      <button class="secondary" onclick="resetStudentForm()" style="margin-top: 10px;">Submit Another Entry</button>
+      <button type="button" id="submitAnotherBtn" class="secondary" onclick="resetStudentForm()" style="margin-top: 10px;" disabled>
+        🔒 Locked Until Next Round
+      </button>
+      <p id="roundLockMessage" class="lock-note">
+        This button will unlock automatically once the teacher clears the screen for the next round!
+      </p>
     </div>
   </div>
 
@@ -502,6 +525,7 @@
         <div id="submission-list" class="submission-list"></div>
 
         <div class="soundboard-bar">
+          <button type="button" class="sfx-btn" data-sfx="honk">🤡 Honk!</button>
           <button type="button" class="sfx-btn" data-sfx="fanfare">🎺 Ta-Da!</button>
           <button type="button" class="sfx-btn" data-sfx="rimshot">🥁 Rimshot</button>
           <button type="button" class="sfx-btn" data-sfx="boing">🤪 Boing!</button>
@@ -522,6 +546,7 @@
     <div id="story-subtitle" style="font-size: 1.05rem; font-weight: 600; color: #e0f4ff; text-shadow: 0 1.5px 0 var(--border-navy);"></div>
     <div id="story-box" class="story-box"></div>
     <div class="soundboard-bar">
+      <button type="button" class="sfx-btn" data-sfx="honk">🤡 Honk!</button>
       <button type="button" class="sfx-btn" data-sfx="rimshot">🥁 Rimshot</button>
       <button type="button" class="sfx-btn" data-sfx="boing">🤪 Boing!</button>
       <button type="button" class="sfx-btn" data-sfx="sadTrombone">📯 Wah-Wah</button>
@@ -547,7 +572,7 @@
 <!-- Firebase SDKs (Modular v10 via CDN) -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getDatabase, ref, push, onValue, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+  import { getDatabase, ref, push, onValue, remove, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
   /* ================= SILLY CARTOON SOUND ENGINE ================= */
   let audioCtx = null;
@@ -586,6 +611,57 @@
       gain.connect(ctx.destination);
       osc.start(now);
       osc.stop(now + 0.12);
+    },
+    honk() {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      const now = ctx.currentTime;
+
+      const squeezes = [
+        { start: 0.00, dur: 0.14, baseFreq: 310, peakFreq: 365 },
+        { start: 0.19, dur: 0.24, baseFreq: 295, peakFreq: 355 }
+      ];
+
+      squeezes.forEach(sq => {
+        const t0 = now + sq.start;
+        const t1 = t0 + sq.dur;
+
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        osc1.type = 'sawtooth';
+        osc2.type = 'sawtooth';
+
+        osc1.frequency.setValueAtTime(sq.baseFreq, t0);
+        osc1.frequency.linearRampToValueAtTime(sq.peakFreq, t0 + sq.dur * 0.35);
+        osc1.frequency.exponentialRampToValueAtTime(sq.baseFreq * 0.88, t1);
+
+        osc2.frequency.setValueAtTime(sq.baseFreq * 1.015, t0);
+        osc2.frequency.linearRampToValueAtTime(sq.peakFreq * 1.015, t0 + sq.dur * 0.35);
+        osc2.frequency.exponentialRampToValueAtTime(sq.baseFreq * 0.89, t1);
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(920, t0);
+        filter.frequency.linearRampToValueAtTime(1180, t0 + sq.dur * 0.4);
+        filter.frequency.linearRampToValueAtTime(840, t1);
+        filter.Q.setValueAtTime(3.2, t0);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.28, t0 + 0.02);
+        gain.gain.setValueAtTime(0.26, t1 - 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, t1);
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc1.start(t0);
+        osc2.start(t0);
+        osc1.stop(t1);
+        osc2.stop(t1);
+      });
     },
     boing() {
       if (!soundEnabled) return;
@@ -916,7 +992,7 @@
     return { title, html };
   }
 
-  /* ================= FIREBASE & APP LOGIC ================= */
+  /* ================= FIREBASE & ROUND-LOCK LOGIC ================= */
   const firebaseConfig = {
     apiKey: "AIzaSyAM174KX3SNOxPvJQEGumdxICYfSlwdUq0",
     authDomain: "junshin-english-club.firebaseapp.com",
@@ -930,14 +1006,51 @@
   const app = initializeApp(firebaseConfig);
   const db = getDatabase(app);
   const entriesRef = ref(db, 'madlibs_entries');
+  const roundRef = ref(db, 'madlibs_round');
 
   const urlParams = new URLSearchParams(window.location.search);
   const isHost = urlParams.get('host') === 'true';
 
+  const SUBMITTED_ROUND_KEY = 'madlibs_submitted_round';
+  let currentRound = 1;
   let allSubmissions = {};
   let selectedId = null;
   let initialLoadDone = false;
   let previousCount = 0;
+
+  // Listen to the active round ID from Firebase
+  onValue(roundRef, (snapshot) => {
+    const val = snapshot.val();
+    currentRound = (typeof val === 'number' && val > 0) ? val : 1;
+    if (!isHost) {
+      updateStudentLockUI();
+    }
+  });
+
+  function hasSubmittedCurrentRound() {
+    const saved = localStorage.getItem(SUBMITTED_ROUND_KEY);
+    return saved !== null && Number(saved) === currentRound;
+  }
+
+  function updateStudentLockUI() {
+    const formEl = document.getElementById('madlib-form');
+    const thanksEl = document.getElementById('student-thanks');
+    const anotherBtn = document.getElementById('submitAnotherBtn');
+    const lockMsg = document.getElementById('roundLockMessage');
+
+    if (hasSubmittedCurrentRound()) {
+      formEl.classList.add('hidden');
+      thanksEl.classList.remove('hidden');
+      anotherBtn.disabled = true;
+      anotherBtn.textContent = '🔒 Locked Until Next Round';
+      lockMsg.classList.remove('hidden');
+    } else if (!thanksEl.classList.contains('hidden')) {
+      // Teacher just cleared entries -> unlock the button on the student's screen!
+      anotherBtn.disabled = false;
+      anotherBtn.textContent = 'Submit Another Entry ✨';
+      lockMsg.classList.add('hidden');
+    }
+  }
 
   if (isHost) {
     document.getElementById('host-view').classList.remove('hidden');
@@ -962,10 +1075,19 @@
 
   } else {
     document.getElementById('student-view').classList.remove('hidden');
+    updateStudentLockUI();
 
     document.getElementById('madlib-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      sfx.fanfare();
+      if (hasSubmittedCurrentRound()) {
+        updateStudentLockUI();
+        return;
+      }
+
+      const submitBtn = document.getElementById('studentSubmitBtn');
+      submitBtn.disabled = true;
+      sfx.honk();
+
       const entry = {
         name: document.getElementById('studentName').value.trim(),
         seed: Math.floor(Math.random() * 1000000000),
@@ -979,8 +1101,9 @@
       };
 
       await push(entriesRef, entry);
-      document.getElementById('madlib-form').classList.add('hidden');
-      document.getElementById('student-thanks').classList.remove('hidden');
+      localStorage.setItem(SUBMITTED_ROUND_KEY, String(currentRound));
+      submitBtn.disabled = false;
+      updateStudentLockUI();
     });
   }
 
@@ -1060,7 +1183,6 @@
     if (event.target.id === 'story-modal') closeStoryModal();
   });
 
-  // Clear All Entries Modal Handlers
   document.getElementById('open-clear-modal').addEventListener('click', openConfirmClearModal);
   document.getElementById('cancel-clear-btn').addEventListener('click', () => closeConfirmClearModal());
 
@@ -1073,10 +1195,10 @@
     closeConfirmClearModal(true);
     closeStoryModal(true);
     await remove(entriesRef);
+    await set(roundRef, currentRound + 1);
     selectedId = null;
   });
 
-  // Escape closes whichever modal is open
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       if (!document.getElementById('confirm-clear-modal').classList.contains('hidden')) {
@@ -1088,6 +1210,7 @@
   });
 
   window.resetStudentForm = () => {
+    if (hasSubmittedCurrentRound()) return;
     sfx.pop();
     document.getElementById('madlib-form').reset();
     document.getElementById('madlib-form').classList.remove('hidden');
