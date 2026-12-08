@@ -70,6 +70,14 @@
       text-shadow: 0 6px 0 var(--border-navy), 0 10px 18px rgba(14, 71, 138, 0.35);
     }
 
+    .header-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
     #subtitle {
       display: inline-block;
       margin: 0;
@@ -82,6 +90,20 @@
       color: #ffffff;
       box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 4px 0 var(--border-navy);
       text-shadow: 0 2px 0 var(--border-navy);
+    }
+
+    .sound-toggle {
+      padding: 6px 16px;
+      font-size: 0.95rem;
+      background: linear-gradient(180deg, #fff275 0%, #ffd426 100%);
+      color: var(--border-navy);
+      text-shadow: none;
+    }
+
+    .sound-toggle.muted {
+      background: linear-gradient(180deg, #94a3b8 0%, #64748b 100%);
+      color: #ffffff;
+      text-shadow: 0 1.5px 0 var(--border-navy);
     }
 
     /* Glossy Blue Cartoon Panels */
@@ -151,7 +173,7 @@
       box-shadow: 0 0 0 4px rgba(255, 233, 77, 0.55), inset 0 3px 5px rgba(14, 71, 138, 0.15);
     }
 
-    /* 3D Pill Cartoon Buttons (Matching YES / NO / PLAY / OK buttons) */
+    /* 3D Pill Cartoon Buttons */
     button {
       background: linear-gradient(180deg, #6ef054 0%, var(--green-btn) 100%);
       color: #ffffff;
@@ -267,7 +289,7 @@
       text-shadow: none;
     }
 
-    /* Story Display Box (Chat / Dialogue Window Style) */
+    /* Story Display Box */
     .story-box {
       font-size: 1.38rem;
       line-height: 1.85;
@@ -289,12 +311,18 @@
       margin: 0 2px;
       border-radius: 10px;
       font-weight: 700;
+      cursor: pointer;
       box-shadow: 0 2px 0 var(--border-navy);
+      transition: transform 0.1s ease;
+    }
+
+    .blank:hover {
+      transform: scale(1.08) rotate(-2deg);
     }
 
     .hidden { display: none !important; }
 
-    /* Student Story Modal (Popup Dialog Style) */
+    /* Student Story Modal */
     .story-modal {
       position: fixed;
       inset: 0;
@@ -324,7 +352,7 @@
         0 24px 50px rgba(0, 0, 0, 0.45);
     }
 
-    /* Circular 'X' Close Button matching top-right of cartoon windows */
+    /* Circular 'X' Close Button */
     .modal-close {
       position: sticky;
       top: 0;
@@ -362,7 +390,10 @@
 <div class="container">
   <header>
     <h1>English Club Mad Libs</h1>
-    <p id="subtitle">Pick a story title and fill in the blanks—don't peek!</p>
+    <div class="header-bar">
+      <p id="subtitle">Pick a story title and fill in the blanks—don't peek!</p>
+      <button type="button" id="soundToggle" class="sound-toggle">🔊 SFX: ON</button>
+    </div>
   </header>
 
   <!-- ================= STUDENT VIEW ================= -->
@@ -454,6 +485,194 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getDatabase, ref, push, onValue, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
+  /* ================= SILLY CARTOON SOUND ENGINE (Web Audio API) ================= */
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function getAudioCtx() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+    return audioCtx;
+  }
+
+  const sfx = {
+    // Bubble "bloop!" for clicking inputs or pills
+    pop() {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(760, now + 0.11);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    },
+
+    // Springy cartoon "boing!" when hovering/clicking yellow story words
+    boing() {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const gain = ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(460, now + 0.28);
+
+      lfo.frequency.setValueAtTime(28, now);
+      lfoGain.gain.setValueAtTime(45, now);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+
+      gain.gain.setValueAtTime(0.24, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      lfo.start(now);
+      osc.stop(now + 0.3);
+      lfo.stop(now + 0.3);
+    },
+
+    // Slide-whistle "zwoop-ding!" when a new student submission arrives live
+    newSubmission() {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      const now = ctx.currentTime;
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(980, now + 0.22);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.24);
+
+      const bell = ctx.createOscillator();
+      const bellGain = ctx.createGain();
+      bell.type = 'triangle';
+      bell.frequency.setValueAtTime(1318.5, now + 0.18); // E6
+      bellGain.gain.setValueAtTime(0.22, now + 0.18);
+      bellGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+      bell.connect(bellGain);
+      bellGain.connect(ctx.destination);
+      bell.start(now + 0.18);
+      bell.stop(now + 0.48);
+    },
+
+    // Ta-da! Comedy fanfare when opening a student's story on the projector
+    fanfare() {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      const now = ctx.currentTime;
+      const notes = [
+        { freq: 523.25, time: 0.00, dur: 0.11 }, // C5
+        { freq: 659.25, time: 0.10, dur: 0.11 }, // E5
+        { freq: 783.99, time: 0.20, dur: 0.11 }, // G5
+        { freq: 1046.5, time: 0.31, dur: 0.38 }  // C6
+      ];
+      notes.forEach(n => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(n.freq, now + n.time);
+        gain.gain.setValueAtTime(0.24, now + n.time);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + n.time + n.dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + n.time);
+        osc.stop(now + n.time + n.dur);
+      });
+    },
+
+    // Descending slide whistle "pew-w-w~" when closing modal or resetting
+    slideDown() {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(680, now);
+      osc.frequency.exponentialRampToValueAtTime(170, now + 0.24);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    },
+
+    // Sad trombone "wah-wah-wah-waaaah" when clearing all entries
+    sadTrombone() {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      const now = ctx.currentTime;
+      const notes = [
+        { freq: 293.66, time: 0.00, dur: 0.24, slide: false }, // D4
+        { freq: 277.18, time: 0.26, dur: 0.24, slide: false }, // C#4
+        { freq: 261.63, time: 0.52, dur: 0.24, slide: false }, // C4
+        { freq: 246.94, time: 0.78, dur: 0.65, slide: true }   // B3 -> droop
+      ];
+      notes.forEach(n => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(n.freq, now + n.time);
+        if (n.slide) {
+          osc.frequency.linearRampToValueAtTime(195, now + n.time + n.dur);
+        }
+        gain.gain.setValueAtTime(0.14, now + n.time);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + n.time + n.dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + n.time);
+        osc.stop(now + n.time + n.dur);
+      });
+    }
+  };
+
+  // Toggle sound button
+  const soundToggleBtn = document.getElementById('soundToggle');
+  soundToggleBtn.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    soundToggleBtn.textContent = soundEnabled ? '🔊 SFX: ON' : '🔇 SFX: OFF';
+    soundToggleBtn.classList.toggle('muted', !soundEnabled);
+    if (soundEnabled) sfx.pop();
+  });
+
+  // Play silly pop when students focus on form inputs/dropdown
+  document.querySelectorAll('#madlib-form input, #madlib-form select').forEach(el => {
+    el.addEventListener('focus', () => sfx.pop());
+  });
+
+  // Play springy boing when clicking highlighted blank words inside a revealed story
+  document.getElementById('story-box').addEventListener('click', (e) => {
+    if (e.target.classList.contains('blank')) {
+      sfx.boing();
+    }
+  });
+
+  /* ================= FIREBASE & APP LOGIC ================= */
   const firebaseConfig = {
     apiKey: "AIzaSyAM174KX3SNOxPvJQEGumdxICYfSlwdUq0",
     authDomain: "junshin-english-club.firebaseapp.com",
@@ -464,19 +683,16 @@
     appId: "1:68208476343:web:15f6515d8d491f23410d32"
   };
 
-  // Initialize Firebase
   const app = initializeApp(firebaseConfig);
   const db = getDatabase(app);
   const entriesRef = ref(db, 'madlibs_entries');
 
-  // Helper to prevent HTML injection from student inputs
   function esc(str) {
     const div = document.createElement('div');
     div.textContent = str || '';
     return div.innerHTML;
   }
 
-  // All 18 Story Templates (Title + Render Function)
   const stories = [
     {
       title: "Story 1: The School Cafeteria Disaster",
@@ -567,12 +783,12 @@
 
   let allSubmissions = {};
   let selectedId = null;
+  let initialLoadDone = false;
+  let previousCount = 0;
 
   if (isHost) {
-    // Setup Host View
     document.getElementById('host-view').classList.remove('hidden');
     document.getElementById('subtitle').textContent = "Host Screen — Live Club Submissions";
-    // Generate QR code pointing to the clean student URL (without ?host=true)
     const studentUrl = window.location.origin + window.location.pathname;
     new QRCode(document.getElementById("qrcode"), {
       text: studentUrl,
@@ -580,18 +796,23 @@
       height: 180
     });
 
-    // Listen for live Firebase updates
     onValue(entriesRef, (snapshot) => {
       allSubmissions = snapshot.val() || {};
+      const currentCount = Object.keys(allSubmissions).length;
+      if (initialLoadDone && currentCount > previousCount) {
+        sfx.newSubmission();
+      }
+      previousCount = currentCount;
+      initialLoadDone = true;
       renderSubmissionChips();
     });
 
   } else {
-    // Setup Student View
     document.getElementById('student-view').classList.remove('hidden');
 
     document.getElementById('madlib-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      sfx.fanfare();
       const entry = {
         name: document.getElementById('studentName').value.trim(),
         storyIdx: parseInt(document.getElementById('studentStorySelect').value, 10),
@@ -610,7 +831,6 @@
     });
   }
 
-  // Render clickable student chips on the Host screen
   function renderSubmissionChips() {
     const listEl = document.getElementById('submission-list');
     const keys = Object.keys(allSubmissions);
@@ -627,12 +847,13 @@
     });
   }
 
-  // Display selected student's story using the exact story they submitted
   function selectStory(key) {
     selectedId = key;
     renderSubmissionChips();
     const data = allSubmissions[key];
     if (!data) return;
+
+    sfx.fanfare();
 
     const chosenIdx = (typeof data.storyIdx === 'number' && stories[data.storyIdx]) ? data.storyIdx : 0;
     const storyObj = stories[chosenIdx];
@@ -650,18 +871,19 @@
   }
 
   function closeStoryModal() {
+    if (!document.getElementById('story-modal').classList.contains('hidden')) {
+      sfx.slideDown();
+    }
     document.getElementById('story-modal').classList.add('hidden');
     document.body.classList.remove('modal-open');
   }
 
   document.getElementById('close-story-modal').addEventListener('click', closeStoryModal);
 
-  // Clicking the dark backdrop closes the story without leaving the host screen.
   document.getElementById('story-modal').addEventListener('click', (event) => {
     if (event.target.id === 'story-modal') closeStoryModal();
   });
 
-  // Escape also closes the modal.
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !document.getElementById('story-modal').classList.contains('hidden')) {
       closeStoryModal();
@@ -670,6 +892,7 @@
 
   window.clearRoom = async () => {
     if (confirm("Delete all current student submissions for the next round?")) {
+      sfx.sadTrombone();
       await remove(entriesRef);
       selectedId = null;
       closeStoryModal();
@@ -677,6 +900,7 @@
   };
 
   window.resetStudentForm = () => {
+    sfx.pop();
     document.getElementById('madlib-form').reset();
     document.getElementById('madlib-form').classList.remove('hidden');
     document.getElementById('student-thanks').classList.add('hidden');
