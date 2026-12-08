@@ -33,7 +33,7 @@
     .hint { font-size: 0.85rem; color: #64748b; font-weight: normal; }
     input, select {
       width: 100%; padding: 12px; border: 2px solid #cbd5e1;
-      border-radius: 8px; font-size: 1rem;
+      border-radius: 8px; font-size: 1rem; background: white;
     }
     input:focus, select:focus { outline: none; border-color: var(--primary); }
     button {
@@ -63,7 +63,7 @@
     .story-box {
       font-size: 1.35rem; line-height: 1.8; background: #fffbeb;
       border-left: 6px solid #f59e0b; padding: 24px; border-radius: 8px;
-      margin-top: 16px;
+      margin-top: 12px;
     }
     .blank {
       background: var(--accent); padding: 2px 8px; border-radius: 4px;
@@ -79,7 +79,7 @@
 <div class="container">
   <header>
     <h1>English Club Mad Libs</h1>
-    <p id="subtitle">Fill in the blanks below—don't peek at the story!</p>
+    <p id="subtitle">Pick a story title and fill in the blanks—don't peek!</p>
   </header>
 
   <!-- ================= STUDENT VIEW ================= -->
@@ -88,6 +88,10 @@
       <div class="form-group">
         <label>Your Name or Team Name</label>
         <input type="text" id="studentName" required placeholder="e.g., Kenji / Team Rocket" />
+      </div>
+      <div class="form-group">
+        <label>Choose a Story Title</label>
+        <select id="studentStorySelect" required></select>
       </div>
       <div class="form-group">
         <label>1. Adjective <span class="hint">(describes a noun: slimy, furious, sparkling)</span></label>
@@ -134,12 +138,8 @@
           Scan with your phone camera to submit your words.
         </p>
         <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 16px 0;" />
-        <label for="storySelect" style="text-align: left;">Active Story Template:</label>
-        <select id="storySelect" onchange="reRenderActiveStory()" style="margin-bottom: 12px;">
-          <option value="0">Story 1: The School Cafeteria Disaster</option>
-          <option value="1">Story 2: An Alien Abduction</option>
-          <option value="2">Story 3: The Job Interview</option>
-        </select>
+        <label for="hostStorySelect" style="text-align: left;">Story Template (Auto-selects student's choice):</label>
+        <select id="hostStorySelect" onchange="reRenderActiveStory()" style="margin-bottom: 12px;"></select>
         <button class="danger" style="width: 100%;" onclick="clearRoom()">Clear All Entries</button>
       </div>
 
@@ -155,7 +155,8 @@
         <div id="submission-list" class="submission-list"></div>
 
         <div id="story-container" class="hidden">
-          <h3 id="reader-title" style="margin-top: 24px; color: var(--primary);"></h3>
+          <h3 id="reader-title" style="margin: 24px 0 4px; color: var(--primary);"></h3>
+          <div id="story-subtitle" style="font-size: 0.95rem; font-weight: 600; color: #64748b;"></div>
           <div id="story-box" class="story-box"></div>
         </div>
       </div>
@@ -187,19 +188,101 @@
   const db = getDatabase(app);
   const entriesRef = ref(db, 'madlibs_entries');
 
-  // Story Templates
-  const stories = [
-    (d) => `Today at lunch, the cafeteria served a <span class="blank">${esc(d.adj1)}</span> soup made entirely out of <span class="blank">${esc(d.nounPlural)}</span>. Everyone started <span class="blank">${esc(d.verbIng)}</span> on the tables until <span class="blank">${esc(d.celebrity)}</span> kicked open the doors, shouted <span class="blank">${esc(d.adverb)}</span>, and spilled a giant bucket of <span class="blank">${esc(d.liquid)}</span> all over the principal!`,
-    (d) => `Last night, a <span class="blank">${esc(d.adj1)}</span> UFO landed in my backyard! Out stepped <span class="blank">${esc(d.celebrity)}</span> carrying three dozen <span class="blank">${esc(d.nounPlural)}</span>. They began <span class="blank">${esc(d.verbIng)}</span> in a circle and <span class="blank">${esc(d.adverb)}</span> offered me a warm glass of <span class="blank">${esc(d.liquid)}</span> before flying back to Mars.`,
-    (d) => `During my big English job interview, I felt extremely <span class="blank">${esc(d.adj1)}</span>. When the boss asked about my special skills, I pulled five <span class="blank">${esc(d.nounPlural)}</span> out of my bag and started <span class="blank">${esc(d.verbIng)}</span>. Surprisingly, <span class="blank">${esc(d.celebrity)}</span> walked in, clapped <span class="blank">${esc(d.adverb)}</span>, and hired me on the spot with a lifetime supply of <span class="blank">${esc(d.liquid)}</span>!`
-  ];
-
   // Helper to prevent HTML injection from student inputs
   function esc(str) {
     const div = document.createElement('div');
     div.textContent = str || '';
     return div.innerHTML;
   }
+
+  // All 18 Story Templates (Title + Render Function)
+  const stories = [
+    {
+      title: "Story 1: The School Cafeteria Disaster",
+      render: (d) => `Today at lunch, the cafeteria served a <span class="blank">${esc(d.adj1)}</span> soup made entirely out of <span class="blank">${esc(d.nounPlural)}</span>. Everyone started <span class="blank">${esc(d.verbIng)}</span> on the tables until <span class="blank">${esc(d.celebrity)}</span> kicked open the doors, shouted <span class="blank">${esc(d.adverb)}</span>, and spilled a giant bucket of <span class="blank">${esc(d.liquid)}</span> all over the principal!`
+    },
+    {
+      title: "Story 2: An Alien Abduction",
+      render: (d) => `Last night, a <span class="blank">${esc(d.adj1)}</span> UFO landed in my backyard! Out stepped <span class="blank">${esc(d.celebrity)}</span> carrying three dozen <span class="blank">${esc(d.nounPlural)}</span>. They began <span class="blank">${esc(d.verbIng)}</span> in a circle and <span class="blank">${esc(d.adverb)}</span> offered me a warm glass of <span class="blank">${esc(d.liquid)}</span> before flying back to Mars.`
+    },
+    {
+      title: "Story 3: The Job Interview",
+      render: (d) => `During my big English job interview, I felt extremely <span class="blank">${esc(d.adj1)}</span>. When the boss asked about my special skills, I pulled five <span class="blank">${esc(d.nounPlural)}</span> out of my bag and started <span class="blank">${esc(d.verbIng)}</span>. Surprisingly, <span class="blank">${esc(d.celebrity)}</span> walked in, clapped <span class="blank">${esc(d.adverb)}</span>, and hired me on the spot with a lifetime supply of <span class="blank">${esc(d.liquid)}</span>!`
+    },
+    {
+      title: "Story 4: The Cooking Show Finals",
+      render: (d) => `Welcome to the Cooking Show Finals! Today, our contestants must bake a <span class="blank">${esc(d.adj1)}</span> cake using fresh <span class="blank">${esc(d.nounPlural)}</span>. Look at <span class="blank">${esc(d.celebrity)}</span> over there—they are <span class="blank">${esc(d.verbIng)}</span> near the oven and <span class="blank">${esc(d.adverb)}</span> pouring three liters of <span class="blank">${esc(d.liquid)}</span> into the batter!`
+    },
+    {
+      title: "Story 5: Emergency Landing",
+      render: (d) => `"Attention passengers, this is your captain speaking. We are flying through a <span class="blank">${esc(d.adj1)}</span> storm, and our engines are full of <span class="blank">${esc(d.nounPlural)}</span>. Please stop <span class="blank">${esc(d.verbIng)}</span> in the aisles! Our flight attendant, <span class="blank">${esc(d.celebrity)}</span>, will now <span class="blank">${esc(d.adverb)}</span> serve complimentary cups of <span class="blank">${esc(d.liquid)}</span>."`
+    },
+    {
+      title: "Story 6: The Haunted Mansion",
+      render: (d) => `At midnight, we entered the <span class="blank">${esc(d.adj1)}</span> haunted mansion. Suddenly, a ghost covered in <span class="blank">${esc(d.nounPlural)}</span> floated down the stairs! Instead of running, <span class="blank">${esc(d.celebrity)}</span> started <span class="blank">${esc(d.verbIng)}</span>, laughed <span class="blank">${esc(d.adverb)}</span>, and sprayed the ghost with a water gun full of <span class="blank">${esc(d.liquid)}</span>.`
+    },
+    {
+      title: "Story 7: Olympic Gold Medal",
+      render: (d) => `The crowd went wild at the Olympic stadium! After a <span class="blank">${esc(d.adj1)}</span> start, the athlete jumped over twenty <span class="blank">${esc(d.nounPlural)}</span> while <span class="blank">${esc(d.verbIng)}</span> across the finish line. Judge <span class="blank">${esc(d.celebrity)}</span> bowed <span class="blank">${esc(d.adverb)}</span> and poured a celebratory bottle of <span class="blank">${esc(d.liquid)}</span> over the champion's head!`
+    },
+    {
+      title: "Story 8: The Time Machine",
+      render: (d) => `I accidentally pressed the <span class="blank">${esc(d.adj1)}</span> red button on my time machine and traveled back to the Jurassic era! Dinosaurs were eating <span class="blank">${esc(d.nounPlural)}</span> while <span class="blank">${esc(d.celebrity)}</span> was <span class="blank">${esc(d.verbIng)}</span> on top of a volcano. I <span class="blank">${esc(d.adverb)}</span> refueled the engine with <span class="blank">${esc(d.liquid)}</span> and zoomed back to the present.`
+    },
+    {
+      title: "Story 9: The Worst First Date",
+      render: (d) => `My blind date last night was truly <span class="blank">${esc(d.adj1)}</span>. They showed up wearing a necklace made of <span class="blank">${esc(d.nounPlural)}</span> and spent twenty minutes <span class="blank">${esc(d.verbIng)}</span> in the middle of the restaurant. Even our waiter, <span class="blank">${esc(d.celebrity)}</span>, stared <span class="blank">${esc(d.adverb)}</span> before spilling <span class="blank">${esc(d.liquid)}</span> on the bill.`
+    },
+    {
+      title: "Story 10: High-Speed Police Chase",
+      render: (d) => `Breaking news! Police are chasing a <span class="blank">${esc(d.adj1)}</span> sports car down the highway. The driver is throwing <span class="blank">${esc(d.nounPlural)}</span> out the window while <span class="blank">${esc(d.verbIng)}</span> with one hand! Sources confirm the suspect is <span class="blank">${esc(d.celebrity)}</span>, who is <span class="blank">${esc(d.adverb)}</span> drinking a jug of <span class="blank">${esc(d.liquid)}</span>.`
+    },
+    {
+      title: "Story 11: The Secret Agent Mission",
+      render: (d) => `Agent 007, your mission is <span class="blank">${esc(d.adj1)}</span>. You must sneak past the laser beams, steal the secret <span class="blank">${esc(d.nounPlural)}</span>, and escape without <span class="blank">${esc(d.verbIng)}</span>. Watch out for the evil villain <span class="blank">${esc(d.celebrity)}</span>, who <span class="blank">${esc(d.adverb)}</span> guards the vault with a moat of boiling <span class="blank">${esc(d.liquid)}</span>.`
+    },
+    {
+      title: "Story 12: Pirate Treasure",
+      render: (d) => `After sailing across the <span class="blank">${esc(d.adj1)}</span> ocean for seven years, Captain <span class="blank">${esc(d.celebrity)}</span> finally found the treasure chest! When we opened it <span class="blank">${esc(d.adverb)}</span>, there was no gold—just a pile of rusty <span class="blank">${esc(d.nounPlural)}</span> and a note that said, "Thanks for <span class="blank">${esc(d.verbIng)}</span>! Enjoy this barrel of <span class="blank">${esc(d.liquid)}</span>."`
+    },
+    {
+      title: "Story 13: The Viral TikTok Video",
+      render: (d) => `I woke up this morning and saw that my <span class="blank">${esc(d.adj1)}</span> video got 10 million views! All I did was balance forty <span class="blank">${esc(d.nounPlural)}</span> on my head while <span class="blank">${esc(d.verbIng)}</span> in my pajamas. Even <span class="blank">${esc(d.celebrity)}</span> commented <span class="blank">${esc(d.adverb)}</span>, "I almost choked on my <span class="blank">${esc(d.liquid)}</span> watching this!"`
+    },
+    {
+      title: "Story 14: The Dentist Visit",
+      render: (d) => `"Open wide!" said Dr. <span class="blank">${esc(d.celebrity)}</span>, holding a <span class="blank">${esc(d.adj1)}</span> flashlight. "Aha! Just as I suspected—you have <span class="blank">${esc(d.nounPlural)}</span> stuck between your teeth from <span class="blank">${esc(d.verbIng)}</span> too much!" The dentist <span class="blank">${esc(d.adverb)}</span> handed me a cup of <span class="blank">${esc(d.liquid)}</span> and told me to rinse and spit.`
+    },
+    {
+      title: "Story 15: The Magic Potion",
+      render: (d) => `In wizard school, I accidentally created a <span class="blank">${esc(d.adj1)}</span> potion by mixing crushed <span class="blank">${esc(d.nounPlural)}</span> with three drops of <span class="blank">${esc(d.liquid)}</span>. Professor <span class="blank">${esc(d.celebrity)}</span> took one sip, started <span class="blank">${esc(d.verbIng)}</span> uncontrollably, and turned <span class="blank">${esc(d.adverb)}</span> into a giant purple frog!`
+    },
+    {
+      title: "Story 16: The Weather Forecast",
+      render: (d) => `Good evening! Tomorrow will be a <span class="blank">${esc(d.adj1)}</span> day across the city. Expect heavy showers of <span class="blank">${esc(d.nounPlural)}</span> in the morning, so bring an umbrella! Mayor <span class="blank">${esc(d.celebrity)}</span> recommends <span class="blank">${esc(d.verbIng)}</span> indoors and <span class="blank">${esc(d.adverb)}</span> stocking up on extra bottles of <span class="blank">${esc(d.liquid)}</span>.`
+    },
+    {
+      title: "Story 17: The Museum Heist",
+      render: (d) => `Security cameras caught a <span class="blank">${esc(d.adj1)}</span> thief inside the Louvre last night! The suspect ignored the Mona Lisa, stole a statue made of <span class="blank">${esc(d.nounPlural)}</span>, and left the building while <span class="blank">${esc(d.verbIng)}</span>. Detectives recognized <span class="blank">${esc(d.celebrity)}</span> immediately because they <span class="blank">${esc(d.adverb)}</span> left footprints of <span class="blank">${esc(d.liquid)}</span> everywhere.`
+    },
+    {
+      title: "Story 18: The Desert Island",
+      render: (d) => `Stranded on a <span class="blank">${esc(d.adj1)}</span> desert island, I had to survive using only a box of <span class="blank">${esc(d.nounPlural)}</span> and my wits. Every afternoon, I kept myself sane by <span class="blank">${esc(d.verbIng)}</span> on the beach until <span class="blank">${esc(d.celebrity)}</span> arrived on a jet ski, waved <span class="blank">${esc(d.adverb)}</span>, and rescued me with a thermos of <span class="blank">${esc(d.liquid)}</span>.`
+    }
+  ];
+
+  // Populate both Student and Host story dropdowns dynamically
+  function populateDropdown(selectId) {
+    const selectEl = document.getElementById(selectId);
+    stories.forEach((story, idx) => {
+      const opt = document.createElement('option');
+      opt.value = idx;
+      opt.textContent = story.title;
+      selectEl.appendChild(opt);
+    });
+  }
+  populateDropdown('studentStorySelect');
+  populateDropdown('hostStorySelect');
 
   // Check URL for ?host=true
   const urlParams = new URLSearchParams(window.location.search);
@@ -238,6 +321,7 @@
       e.preventDefault();
       const entry = {
         name: document.getElementById('studentName').value.trim(),
+        storyIdx: parseInt(document.getElementById('studentStorySelect').value, 10),
         adj1: document.getElementById('adj1').value.trim(),
         nounPlural: document.getElementById('nounPlural').value.trim(),
         verbIng: document.getElementById('verbIng').value.trim(),
@@ -253,7 +337,7 @@
     });
   }
 
-  // Host Functions attached to window
+  // Render clickable student chips on the Host screen
   function renderSubmissionChips() {
     const listEl = document.getElementById('submission-list');
     const keys = Object.keys(allSubmissions);
@@ -270,21 +354,33 @@
     });
   }
 
+  // Display selected student's story (defaulting to the story the student chose)
   function selectStory(key) {
     selectedId = key;
     renderSubmissionChips();
     const data = allSubmissions[key];
     if (!data) return;
 
-    const storyIdx = document.getElementById('storySelect').value;
-    document.getElementById('reader-title').textContent = `${data.name}'s Story:`;
-    document.getElementById('story-box').innerHTML = stories[storyIdx](data);
+    const hostSelect = document.getElementById('hostStorySelect');
+    const chosenIdx = (typeof data.storyIdx === 'number' && stories[data.storyIdx]) ? data.storyIdx : 0;
+    hostSelect.value = chosenIdx;
+
+    displayStoryWithTemplate(data, chosenIdx);
+  }
+
+  function displayStoryWithTemplate(data, storyIdx) {
+    const storyObj = stories[storyIdx] || stories[0];
+    document.getElementById('reader-title').textContent = `${data.name}'s Story`;
+    document.getElementById('story-subtitle').textContent = storyObj.title;
+    document.getElementById('story-box').innerHTML = storyObj.render(data);
     document.getElementById('story-container').classList.remove('hidden');
   }
 
+  // Allows host to manually switch templates to remix a student's words
   window.reRenderActiveStory = () => {
     if (selectedId && allSubmissions[selectedId]) {
-      selectStory(selectedId);
+      const storyIdx = parseInt(document.getElementById('hostStorySelect').value, 10);
+      displayStoryWithTemplate(allSubmissions[selectedId], storyIdx);
     }
   };
 
