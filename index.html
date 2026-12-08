@@ -335,6 +335,7 @@
 
     .hidden { display: none !important; }
 
+    /* Shared Modal Backdrop & Panel */
     .story-modal {
       position: fixed;
       inset: 0;
@@ -362,6 +363,34 @@
         inset 0 6px 0 rgba(255, 255, 255, 0.45),
         0 12px 0 var(--border-navy),
         0 24px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Compact Confirm Clear Modal (Cartoon UI "Are you sure?" dialog style) */
+    .confirm-modal-panel {
+      width: min(460px, 100%);
+      text-align: center;
+      padding: 30px 26px 26px;
+    }
+
+    .confirm-message {
+      font-size: 1.35rem;
+      font-weight: 700;
+      line-height: 1.4;
+      color: #ffffff;
+      margin: 6px 0 24px;
+      text-shadow: 0 2.5px 0 var(--border-navy);
+    }
+
+    .confirm-actions {
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+    }
+
+    .confirm-actions button {
+      min-width: 135px;
+      font-size: 1.2rem;
+      text-transform: uppercase;
     }
 
     .modal-close {
@@ -458,7 +487,7 @@
         <p style="font-size: 0.92rem; color: #e0f4ff; margin: 14px 0 18px; text-shadow: 0 1.5px 0 var(--border-navy);">
           Scan with your phone camera to submit your words.
         </p>
-        <button class="danger" style="width: 100%;" onclick="clearRoom()">Clear All Entries</button>
+        <button type="button" class="danger" id="open-clear-modal" style="width: 100%;">Clear All Entries</button>
       </div>
 
       <!-- Right Column: Live Submissions & Teacher Soundboard -->
@@ -497,6 +526,20 @@
       <button type="button" class="sfx-btn" data-sfx="boing">🤪 Boing!</button>
       <button type="button" class="sfx-btn" data-sfx="sadTrombone">📯 Wah-Wah</button>
       <button type="button" class="sfx-btn" data-sfx="applause">👏 Cheer!</button>
+    </div>
+  </div>
+</div>
+
+<!-- Clear Submissions Confirmation Modal -->
+<div id="confirm-clear-modal" class="story-modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-clear-title">
+  <div class="story-modal-panel confirm-modal-panel">
+    <h3 id="confirm-clear-title" style="font-size: 1.65rem; color: var(--gold); margin-bottom: 10px;">Clear All Entries?</h3>
+    <p class="confirm-message">
+      Are you sure you would like to delete all current student submissions for the next round?
+    </p>
+    <div class="confirm-actions">
+      <button type="button" class="danger" id="cancel-clear-btn">NO</button>
+      <button type="button" id="confirm-clear-btn">YES</button>
     </div>
   </div>
 </div>
@@ -740,7 +783,6 @@
   });
 
   /* ================= CONTEXT-FREE GRAMMAR PROCEDURAL ENGINE ================= */
-  // Builds brand-new sentences from atomic grammatical parts (no canned sentences!)
   function esc(str) {
     const div = document.createElement('div');
     div.textContent = str || '';
@@ -767,7 +809,6 @@
     return h >>> 0;
   }
 
-  // Grammar lexicon of atomic phrases & syntactic rules
   const LEXICON = {
     timePhrase: [
       "Yesterday morning", "At 3:00 AM", "During lunch break", "Last Friday",
@@ -839,7 +880,6 @@
     const rand = mulberry32(seed);
     const pick = (arr) => arr[Math.floor(rand() * arr.length)];
 
-    // Automatic 'a' vs 'an' article helper based on the student's raw adjective
     const rawAdj = (data.adj1 || '').trim();
     const article = /^[aeiou]/i.test(rawAdj) ? 'an' : 'a';
 
@@ -852,21 +892,18 @@
       liquid: `<span class="blank">${esc(data.liquid)}</span>`
     };
 
-    // Synthesize Sentence 1 from multiple grammatical structures
     const s1Rules = [
       () => `${pick(LEXICON.timePhrase)} inside ${pick(LEXICON.location)}, ${pick(LEXICON.protagonist)} ${pick(LEXICON.discoveryVerb)} ${article} ${w.adj1} ${pick(LEXICON.container)} overflowing with ${w.nounPlural}.`,
       () => `Inside ${pick(LEXICON.location)}, ${pick(LEXICON.protagonist)} was shocked to find ${pick(LEXICON.quantity)} ${w.adj1} ${w.nounPlural} ${pick(LEXICON.timePhrase).toLowerCase()}.`,
       () => `${pick(LEXICON.timePhrase)}, ${article} ${w.adj1} ${pick(LEXICON.container)} stuffed with ${w.nounPlural} mysteriously appeared in ${pick(LEXICON.location)}.`
     ];
 
-    // Synthesize Sentence 2 from multiple grammatical structures
     const s2Rules = [
       () => `${pick(LEXICON.conjunction)} ${w.celebrity} ${pick(LEXICON.entranceVerb)} and immediately started ${w.verbIng} while ${pick(LEXICON.bystander)} ${pick(LEXICON.reactionVerb)}.`,
       () => `While ${pick(LEXICON.bystander)} ${pick(LEXICON.reactionVerb)}, ${w.celebrity} ${pick(LEXICON.entranceVerb)}—nonstop ${w.verbIng} the entire time!`,
       () => `${pick(LEXICON.conjunction)} ${pick(LEXICON.bystander)} watched in awe as ${w.celebrity} ${pick(LEXICON.entranceVerb)} and began ${w.verbIng}.`
     ];
 
-    // Synthesize Sentence 3 from multiple grammatical structures
     const s3Rules = [
       () => `To finish things off, ${w.celebrity} ${w.adverb} ${pick(LEXICON.finalAction)} ${pick(LEXICON.liquidContainer)} ${w.liquid}!`,
       () => `Everything ended when ${pick(LEXICON.protagonist)} ${w.adverb} grabbed ${pick(LEXICON.liquidContainer)} ${w.liquid} and ${pick(LEXICON.finalAction)} ${pick(LEXICON.bystander)}!`,
@@ -979,40 +1016,76 @@
     openStoryModal();
   }
 
+  function syncModalBodyLock() {
+    const anyOpen =
+      !document.getElementById('story-modal').classList.contains('hidden') ||
+      !document.getElementById('confirm-clear-modal').classList.contains('hidden');
+    document.body.classList.toggle('modal-open', anyOpen);
+  }
+
   function openStoryModal() {
     document.getElementById('story-modal').classList.remove('hidden');
-    document.body.classList.add('modal-open');
+    syncModalBodyLock();
     document.getElementById('close-story-modal').focus();
   }
 
-  function closeStoryModal() {
-    if (!document.getElementById('story-modal').classList.contains('hidden')) {
+  function closeStoryModal(silent = false) {
+    const modal = document.getElementById('story-modal');
+    if (!modal.classList.contains('hidden') && !silent) {
       sfx.slideDown();
     }
-    document.getElementById('story-modal').classList.add('hidden');
-    document.body.classList.remove('modal-open');
+    modal.classList.add('hidden');
+    syncModalBodyLock();
   }
 
-  document.getElementById('close-story-modal').addEventListener('click', closeStoryModal);
+  function openConfirmClearModal() {
+    sfx.pop();
+    document.getElementById('confirm-clear-modal').classList.remove('hidden');
+    syncModalBodyLock();
+    document.getElementById('cancel-clear-btn').focus();
+  }
+
+  function closeConfirmClearModal(silent = false) {
+    const modal = document.getElementById('confirm-clear-modal');
+    if (!modal.classList.contains('hidden') && !silent) {
+      sfx.slideDown();
+    }
+    modal.classList.add('hidden');
+    syncModalBodyLock();
+  }
+
+  document.getElementById('close-story-modal').addEventListener('click', () => closeStoryModal());
 
   document.getElementById('story-modal').addEventListener('click', (event) => {
     if (event.target.id === 'story-modal') closeStoryModal();
   });
 
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !document.getElementById('story-modal').classList.contains('hidden')) {
-      closeStoryModal();
-    }
+  // Clear All Entries Modal Handlers
+  document.getElementById('open-clear-modal').addEventListener('click', openConfirmClearModal);
+  document.getElementById('cancel-clear-btn').addEventListener('click', () => closeConfirmClearModal());
+
+  document.getElementById('confirm-clear-modal').addEventListener('click', (event) => {
+    if (event.target.id === 'confirm-clear-modal') closeConfirmClearModal();
   });
 
-  window.clearRoom = async () => {
-    if (confirm("Delete all current student submissions for the next round?")) {
-      sfx.sadTrombone();
-      await remove(entriesRef);
-      selectedId = null;
-      closeStoryModal();
+  document.getElementById('confirm-clear-btn').addEventListener('click', async () => {
+    sfx.sadTrombone();
+    closeConfirmClearModal(true);
+    closeStoryModal(true);
+    await remove(entriesRef);
+    selectedId = null;
+  });
+
+  // Escape closes whichever modal is open
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      if (!document.getElementById('confirm-clear-modal').classList.contains('hidden')) {
+        closeConfirmClearModal();
+      } else if (!document.getElementById('story-modal').classList.contains('hidden')) {
+        closeStoryModal();
+      }
     }
-  };
+  });
 
   window.resetStudentForm = () => {
     sfx.pop();
