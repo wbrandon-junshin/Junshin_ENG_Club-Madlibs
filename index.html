@@ -35,7 +35,6 @@
       padding: 24px 16px 40px;
       color: #ffffff;
       min-height: 100vh;
-      /* Bright sky-blue radial + sunburst rays matching the UI pack */
       background-color: var(--sky-mid);
       background-image:
         repeating-conic-gradient(
@@ -57,7 +56,6 @@
       margin-bottom: 28px;
     }
 
-    /* Chunky yellow cartoon title with thick navy outline & drop shadow */
     h1 {
       margin: 0 0 10px;
       font-size: clamp(2.2rem, 5vw, 3.4rem);
@@ -216,6 +214,14 @@
       text-shadow: 0 2px 0 var(--border-navy);
     }
 
+    button.sfx-btn {
+      padding: 8px 15px;
+      font-size: 0.95rem;
+      background: linear-gradient(180deg, #fff275 0%, #ffd426 100%);
+      color: var(--border-navy);
+      text-shadow: none;
+    }
+
     /* Host View Layout */
     .host-grid {
       display: grid;
@@ -287,6 +293,16 @@
       background: linear-gradient(180deg, #fff275 0%, #ffd426 100%);
       color: var(--border-navy);
       text-shadow: none;
+    }
+
+    /* Teacher Soundboard Strip */
+    .soundboard-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 3px dashed rgba(255, 255, 255, 0.45);
     }
 
     /* Story Display Box */
@@ -454,7 +470,7 @@
         <button class="danger" style="width: 100%;" onclick="clearRoom()">Clear All Entries</button>
       </div>
 
-      <!-- Right Column: Live Submissions -->
+      <!-- Right Column: Live Submissions & Teacher Soundboard -->
       <div class="card">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
           <h3 style="margin: 0; font-size: 1.4rem;">Submissions (<span id="count">0</span>)</h3>
@@ -464,6 +480,14 @@
           Click a student's name below to reveal their story on screen:
         </p>
         <div id="submission-list" class="submission-list"></div>
+
+        <div class="soundboard-bar">
+          <button type="button" class="sfx-btn" data-sfx="fanfare">🎺 Ta-Da!</button>
+          <button type="button" class="sfx-btn" data-sfx="rimshot">🥁 Rimshot</button>
+          <button type="button" class="sfx-btn" data-sfx="boing">🤪 Boing!</button>
+          <button type="button" class="sfx-btn" data-sfx="sadTrombone">📯 Wah-Wah</button>
+          <button type="button" class="sfx-btn" data-sfx="applause">👏 Cheer!</button>
+        </div>
       </div>
     </div>
   </div>
@@ -477,6 +501,12 @@
     <h3 id="reader-title" style="margin: 4px 0 6px; font-size: 1.7rem; color: var(--gold);"></h3>
     <div id="story-subtitle" style="font-size: 1.05rem; font-weight: 600; color: #e0f4ff; text-shadow: 0 1.5px 0 var(--border-navy);"></div>
     <div id="story-box" class="story-box"></div>
+    <div class="soundboard-bar">
+      <button type="button" class="sfx-btn" data-sfx="rimshot">🥁 Rimshot</button>
+      <button type="button" class="sfx-btn" data-sfx="boing">🤪 Boing!</button>
+      <button type="button" class="sfx-btn" data-sfx="sadTrombone">📯 Wah-Wah</button>
+      <button type="button" class="sfx-btn" data-sfx="applause">👏 Cheer!</button>
+    </div>
   </div>
 </div>
 
@@ -500,8 +530,14 @@
     return audioCtx;
   }
 
+  // Unlock browser audio on the very first interaction anywhere on the page
+  ['pointerdown', 'keydown'].forEach(evt => {
+    window.addEventListener(evt, () => {
+      if (soundEnabled) getAudioCtx();
+    }, { once: true });
+  });
+
   const sfx = {
-    // Bubble "bloop!" for clicking inputs or pills
     pop() {
       if (!soundEnabled) return;
       const ctx = getAudioCtx();
@@ -519,7 +555,6 @@
       osc.stop(now + 0.12);
     },
 
-    // Springy cartoon "boing!" when hovering/clicking yellow story words
     boing() {
       if (!soundEnabled) return;
       const ctx = getAudioCtx();
@@ -549,7 +584,6 @@
       lfo.stop(now + 0.3);
     },
 
-    // Slide-whistle "zwoop-ding!" when a new student submission arrives live
     newSubmission() {
       if (!soundEnabled) return;
       const ctx = getAudioCtx();
@@ -570,7 +604,7 @@
       const bell = ctx.createOscillator();
       const bellGain = ctx.createGain();
       bell.type = 'triangle';
-      bell.frequency.setValueAtTime(1318.5, now + 0.18); // E6
+      bell.frequency.setValueAtTime(1318.5, now + 0.18);
       bellGain.gain.setValueAtTime(0.22, now + 0.18);
       bellGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
       bell.connect(bellGain);
@@ -579,16 +613,15 @@
       bell.stop(now + 0.48);
     },
 
-    // Ta-da! Comedy fanfare when opening a student's story on the projector
     fanfare() {
       if (!soundEnabled) return;
       const ctx = getAudioCtx();
       const now = ctx.currentTime;
       const notes = [
-        { freq: 523.25, time: 0.00, dur: 0.11 }, // C5
-        { freq: 659.25, time: 0.10, dur: 0.11 }, // E5
-        { freq: 783.99, time: 0.20, dur: 0.11 }, // G5
-        { freq: 1046.5, time: 0.31, dur: 0.38 }  // C6
+        { freq: 523.25, time: 0.00, dur: 0.11 },
+        { freq: 659.25, time: 0.10, dur: 0.11 },
+        { freq: 783.99, time: 0.20, dur: 0.11 },
+        { freq: 1046.5, time: 0.31, dur: 0.38 }
       ];
       notes.forEach(n => {
         const osc = ctx.createOscillator();
@@ -604,7 +637,72 @@
       });
     },
 
-    // Descending slide whistle "pew-w-w~" when closing modal or resetting
+    // Comedy "Ba-dum-tss!" rimshot
+    rimshot() {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      const now = ctx.currentTime;
+
+      // Two tom hits ("ba-dum")
+      [0, 0.16].forEach((offset, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(i === 0 ? 180 : 140, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(75, now + offset + 0.12);
+        gain.gain.setValueAtTime(0.3, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.13);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.13);
+      });
+
+      // White-noise cymbal crash ("tss!")
+      const bufferSize = ctx.sampleRate * 0.45;
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.setValueAtTime(4500, now + 0.32);
+
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.22, now + 0.32);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.77);
+
+      noise.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(ctx.destination);
+      noise.start(now + 0.32);
+      noise.stop(now + 0.77);
+    },
+
+    // Arcade victory arpeggio ("Cheer!")
+    applause() {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      const now = ctx.currentTime;
+      const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+      notes.forEach((freq, idx) => {
+        const t = idx * 0.085;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(freq, now + t);
+        gain.gain.setValueAtTime(0.11, now + t);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + t + 0.18);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + t);
+        osc.stop(now + t + 0.18);
+      });
+    },
+
     slideDown() {
       if (!soundEnabled) return;
       const ctx = getAudioCtx();
@@ -622,16 +720,15 @@
       osc.stop(now + 0.25);
     },
 
-    // Sad trombone "wah-wah-wah-waaaah" when clearing all entries
     sadTrombone() {
       if (!soundEnabled) return;
       const ctx = getAudioCtx();
       const now = ctx.currentTime;
       const notes = [
-        { freq: 293.66, time: 0.00, dur: 0.24, slide: false }, // D4
-        { freq: 277.18, time: 0.26, dur: 0.24, slide: false }, // C#4
-        { freq: 261.63, time: 0.52, dur: 0.24, slide: false }, // C4
-        { freq: 246.94, time: 0.78, dur: 0.65, slide: true }   // B3 -> droop
+        { freq: 293.66, time: 0.00, dur: 0.24, slide: false },
+        { freq: 277.18, time: 0.26, dur: 0.24, slide: false },
+        { freq: 261.63, time: 0.52, dur: 0.24, slide: false },
+        { freq: 246.94, time: 0.78, dur: 0.65, slide: true }
       ];
       notes.forEach(n => {
         const osc = ctx.createOscillator();
@@ -658,6 +755,14 @@
     soundToggleBtn.textContent = soundEnabled ? '🔊 SFX: ON' : '🔇 SFX: OFF';
     soundToggleBtn.classList.toggle('muted', !soundEnabled);
     if (soundEnabled) sfx.pop();
+  });
+
+  // Wire up Teacher Soundboard buttons
+  document.querySelectorAll('.sfx-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const effectName = btn.dataset.sfx;
+      if (sfx[effectName]) sfx[effectName]();
+    });
   });
 
   // Play silly pop when students focus on form inputs/dropdown
